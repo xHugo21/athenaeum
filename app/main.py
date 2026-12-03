@@ -1144,21 +1144,14 @@ def upsert_session(con, book_id, page, start_time, duration, total_pages):
     )
 
 
-@app.post("/api/plugin/device")
-def plugin_device():
-    # ponytail: registry stub on purpose, the plugin only needs a non-404; no device list, dedupe, or revoke.
-    # upgrade: fork the plugin and need per-device identity, then build it with the /api/plugin/* auth work.
-    return {"message": "Device registered successfully"}
-
-
 @app.post("/api/plugin/import")
 async def plugin_import(request: Request):
-    # ponytail: version gate is a floor on purpose, so later plugin bumps keep importing; 0.3.2 is the first payload carrying annotation type.
+    # ponytail: version gate is a floor on purpose, so later plugin bumps keep importing; 0.3.4 is the first plugin that does not register a device.
     # ceiling: a version with three non-numeric parts still raises.
     body = await request.json()
     v = body.get("version", "0.0.0").split(".")
-    if len(v) != 3 or tuple(int(p) for p in v) < (0, 3, 2):
-        return JSONResponse({"error": "Unsupported plugin version, need >=0.3.2"}, status_code=400)
+    if len(v) != 3 or tuple(int(p) for p in v) < (0, 3, 4):
+        return JSONResponse({"error": "Unsupported plugin version, need >=0.3.4"}, status_code=400)
     created = 0
     anns = body.get("annotations") or {}
     if any(a.get("type") not in ("bookmark", "highlight", "note") for g in anns.values() for a in g):

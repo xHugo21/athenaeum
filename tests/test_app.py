@@ -287,7 +287,7 @@ def test_reject_garbage(client):
 def test_plugin_sync_no_dupes(client):
     md5 = "f" * 32
     payload = {
-        "version": "0.3.2",
+        "version": "0.3.4",
         "books": [{"id": 1, "title": "Moby Dick", "authors": "Herman Melville", "pages": 720,
                    "total_read_time": 5400, "total_read_pages": 120, "last_open": 1700086400, "md5": md5}],
         "stats": [
@@ -300,10 +300,9 @@ def test_plugin_sync_no_dupes(client):
             {"datetime": "2024-01-07T09:00:00", "page": 100, "pageno": 100, "total_pages": 720,
              "text": "in Loomings", "chapter": "Loomings", "type": "bookmark"},
         ]},
-        "device_id": "dev1",
     }
     r = client.post("/api/plugin/device", json={"id": "d1", "model": "kobo"}, follow_redirects=False)
-    assert r.status_code == 200, "device endpoint must exist for the plugin"
+    assert r.status_code == 404, "device registration is gone, the plugin no longer registers"
 
     r = client.post("/api/plugin/import", json=payload, follow_redirects=False)
     assert r.status_code == 200 and r.json()["created"] == 1
@@ -313,6 +312,10 @@ def test_plugin_sync_no_dupes(client):
 
     r = client.post("/api/plugin/import", json=dict(payload, version="0.2.9"), follow_redirects=False)
     assert r.status_code == 400
+    r = client.post("/api/plugin/import", json=dict(payload, version="0.3.3"), follow_redirects=False)
+    assert r.status_code == 400, "0.3.3 still registers a device, which this server no longer serves"
+    r = client.post("/api/plugin/import", json=dict(payload, version="0.3.4"), follow_redirects=False)
+    assert r.status_code == 200
     r = client.post("/api/plugin/import", json=dict(payload, version="0.3.5"), follow_redirects=False)
     assert r.status_code == 200
     r = client.post("/api/plugin/import", json=dict(payload, version="bad"), follow_redirects=False)
@@ -348,19 +351,17 @@ def test_plugin_sync_no_dupes(client):
 
 
 def test_plugin_endpoints_require_the_shared_token(client, monkeypatch):
-    payload = {"version": "0.3.3", "books": [{"title": "Ulysses", "md5": "e" * 32}], "stats": [], "annotations": {}}
+    payload = {"version": "0.3.4", "books": [{"title": "Ulysses", "md5": "e" * 32}], "stats": [], "annotations": {}}
 
     assert client.post("/api/plugin/import", json=payload).status_code == 200, "no token configured stays open"
 
     monkeypatch.setattr(main, "PLUGIN_TOKEN", "k3y")
     r = client.post("/api/plugin/import", json=payload)
     assert r.status_code == 401 and r.json()["error"] == "Invalid plugin token"
-    assert client.post("/api/plugin/device", json={"id": "d1"}).status_code == 401
     assert client.post("/api/plugin/import", json=payload, headers={"X-API-Key": "nope"}).status_code == 401
     assert client.post("/api/plugin/import", json=payload, headers={b"X-API-Key": b"caf\xe9"}).status_code == 401
 
     assert client.post("/api/plugin/import", json=payload, headers={"X-API-Key": "k3y"}).status_code == 200
-    assert client.post("/api/plugin/device", json={"id": "d1"}, headers={"X-API-Key": "k3y"}).status_code == 200
     with sqlite3.connect("athenaeum.db") as c:
         assert c.execute("SELECT COUNT(*) FROM books WHERE md5=?", ("e" * 32,)).fetchone()[0] == 1
 
@@ -368,7 +369,7 @@ def test_plugin_endpoints_require_the_shared_token(client, monkeypatch):
 def test_plugin_token_works_alongside_the_password_gate(client, monkeypatch):
     monkeypatch.setattr(main, "PASSWORD", "secret")
     monkeypatch.setattr(main, "PLUGIN_TOKEN", "k3y")
-    payload = {"version": "0.3.3", "books": []}
+    payload = {"version": "0.3.4", "books": []}
 
     assert client.post("/api/plugin/import", json=payload).status_code == 401
     assert client.get("/", follow_redirects=False).status_code == 303
@@ -546,7 +547,7 @@ def test_pages_read_fills_skimmed_pages_but_not_jumps(client):
         {"book_md5": md5, "page": 95, "start_time": 3000, "duration": 60, "total_pages": 100},
     ]
     payload = {
-        "version": "0.3.2",
+        "version": "0.3.4",
         "books": [{"id": 1, "title": "B", "pages": 100, "total_read_time": 1980,
                    "total_read_pages": 62, "last_open": 3000, "md5": md5}],
         "stats": stats,
@@ -1068,7 +1069,7 @@ def test_plugin_resync_keeps_high_water_totals(client):
 
     def payload(seconds, pages_read, last_open):
         return {
-            "version": "0.3.2",
+            "version": "0.3.4",
             "books": [{"title": "Moby Dick", "authors": "Herman Melville", "pages": 720,
                        "total_read_time": seconds, "total_read_pages": pages_read,
                        "last_open": last_open, "md5": md5}],
@@ -1126,7 +1127,7 @@ def test_db_rolls_back_on_error(client):
 def test_plugin_import_rejects_annotations_without_a_type(client):
     md5 = "d" * 32
     base = {
-        "version": "0.3.2",
+        "version": "0.3.4",
         "books": [{"title": "Type Book", "authors": "A", "pages": 100, "md5": md5}],
         "stats": [],
     }
@@ -1147,7 +1148,7 @@ def test_plugin_import_rejects_annotations_without_a_type(client):
 def test_plugin_annotation_types_come_from_the_payload(client):
     md5 = "f" * 32
     payload = {
-        "version": "0.3.2",
+        "version": "0.3.4",
         "books": [{"title": "Fork Book", "authors": "A", "pages": 100, "md5": md5}],
         "stats": [],
         "annotations": {md5: [
@@ -1185,7 +1186,7 @@ def test_manual_annotation_types_follow_content(client):
 def test_editing_a_bookmark_keeps_its_type_and_label(client):
     md5 = "b" * 32
     payload = {
-        "version": "0.3.2",
+        "version": "0.3.4",
         "books": [{"title": "Moby Dick", "authors": "Melville", "pages": 720, "md5": md5}],
         "stats": [],
         "annotations": {md5: [
