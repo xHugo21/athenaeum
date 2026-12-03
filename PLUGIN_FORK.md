@@ -1,19 +1,21 @@
 # Forking koinsight.koplugin
 
-Status: phase 1 landed, and Change 1 is in the fork. The renamed baseline is vendored at
-`athenaeum.koplugin/` and installs alongside upstream. Changes 2–3 are not implemented yet.
+Status: phase 1 landed, Change 1 is in the fork and the server now enforces it. The renamed
+baseline is vendored at `athenaeum.koplugin/` and installs alongside upstream. Change 2 is
+not implemented yet; Change 3 is partial (version floor and annotation types).
 
 Upstream: <https://github.com/Ko-Insight/KoInsight/tree/master/plugins/koinsight.koplugin> (MIT).
-Fork version: `0.3.1` (`const.lua`), the first release the in-app updater can find. The
-server's floor is still `0.3.0`.
+Fork version: `0.3.2` (`const.lua`), the first release that sends annotation `type`. The
+server's floor matches it, so any client older than the fork is rejected outright.
 
 ## Why fork
 
 Three things need to happen on the device side that upstream has no reason to do for one
 personal server:
 
-1. **Annotations must carry their `type`.** The server currently infers it with
-   `plugin_ann_type`, and that inference is a guess (see below).
+1. **Annotations must carry their `type`.** The server inferred it with `plugin_ann_type`,
+   and that inference was a guess (see below). The fork now sends it and the server
+   requires it.
 2. **The plugin API must authenticate.** `/api/plugin/device` and `/api/plugin/import` are
    exempt from `ATHENAEUM_PASSWORD` in `app/main.py`'s auth middleware, so anyone on the
    network can write to the database.
@@ -67,10 +69,12 @@ end
 The plugin forwards `text` verbatim (`annotation_reader.lua`, `cleanAnnotations`), so a
 plain bookmark in a book with a TOC arrives as `text = "in Loomings"`. A content rule
 ("bookmark when there is no text or note") would turn every one of those into a highlight
-with the chapter title as its quote. That is why `app/main.py` keeps two rules:
+with the chapter title as its quote. That is why `app/main.py` had two rules, and why only
+one of them survives:
 
-- `plugin_ann_type` — position metadata decides; mirrors `getBookmarkType`.
-- `manual_ann_type` — content decides; the web form has no position to send.
+- `plugin_ann_type` — position metadata decided; mirrored `getBookmarkType`. Deleted once
+  the fork started sending `type`.
+- `manual_ann_type` — content decides; the web form has no position to send. Stays.
 
 ## Change 1 — send `type` with every annotation
 
@@ -95,8 +99,10 @@ local cleaned_annotation = {
 Both annotation paths go through `cleanAnnotations` (`getAnnotationsByBook` for the current
 book, `send_book_annotations` for the bulk sync), so one edit covers both.
 
-Server side: none. `insert_annotation` already prefers `a["type"]` and keeps
-`plugin_ann_type` as the fallback for 0.3.x clients.
+Server side: `insert_annotation` stores `a["type"]` as sent. `plugin_ann_type` is gone and
+the version floor moved to `0.3.2`, so a payload with a missing or unknown type is a 400
+that touches nothing — no row, no book, no stats. `manual_ann_type` stays: the web form has
+no position to send.
 
 Verification after syncing:
 
@@ -146,14 +152,14 @@ server-side. Enforcing first breaks every sync from a 0.3.x device.
 
 ## Change 3 — version and payload validation
 
-- Bump `VERSION` in `athenaeum.koplugin/athenaeum_const.lua` to `0.4.0`. The server's floor
-  stays `>=0.3.0`; raise it only after every device has the fork. Until then the version
-  field is the only way to tell a fork payload from an upstream one server side.
+Landed: the floor is `0.3.2`, the first payload that carries `type`, and every annotation is
+checked for a `bookmark`/`highlight`/`note` type before the database is touched.
+
 - Keep the plugin version in the payload. Optionally add an integer `schema = 2` so a
   future payload change does not need a new plugin version.
-- Server: parse the version with a regex or `try/except` and return 400; validate the body
-  shape before touching the database. Today a `bad` version string is handled, but a
-  non-numeric one can raise and return 500.
+- Server: parse the version with `try/except` and return 400. A version with three
+  non-numeric parts still raises and returns 500.
+- Still to do: validate the rest of the body shape (lists where lists are expected).
 
 ## Change 4 (optional) — device identity
 
@@ -172,10 +178,10 @@ revoking one device's token. Not needed with a single reader.
 
 | Plugin | Server | Result |
 | --- | --- | --- |
-| 0.3.x | today | works (server infers type) |
-| 0.4.0 | today | works, explicit `type` wins |
-| 0.3.x | token enforced | sync blocked |
-| 0.4.0 | token enforced | works |
+| 0.3.2 | today | works |
+| < 0.3.2 | today | 400, sync blocked, nothing written |
+| 0.3.2 | token enforced | works once the token is configured |
+| < 0.3.2 | token enforced | 400 before the token is even checked |
 
 No coordinated release: the current server already reads `type`, and old servers ignore
 unknown JSON fields.
@@ -203,7 +209,7 @@ its own README. If upstream ever sends `type` itself, drop Change 1 and keep the
 2. Sync and check `type` counts as above.
 3. Configure the token on the device and sync again.
 4. Enable token enforcement on the server.
-5. Keep the 0.3.0 zip for rollback.
+5. Keep the 0.3.2 zip for rollback. Earlier zips no longer sync: the floor rejects them.
 
 ## Non-goals
 

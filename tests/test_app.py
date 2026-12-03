@@ -287,7 +287,7 @@ def test_reject_garbage(client):
 def test_plugin_sync_no_dupes(client):
     md5 = "f" * 32
     payload = {
-        "version": "0.3.0",
+        "version": "0.3.2",
         "books": [{"id": 1, "title": "Moby Dick", "authors": "Herman Melville", "pages": 720,
                    "total_read_time": 5400, "total_read_pages": 120, "last_open": 1700086400, "md5": md5}],
         "stats": [
@@ -296,9 +296,9 @@ def test_plugin_sync_no_dupes(client):
         ],
         "annotations": {md5: [
             {"datetime": "2024-01-05T10:00:00", "page": 42, "pageno": 42, "total_pages": 720,
-             "text": "Call me Ishmael.", "chapter": "Loomings", "drawer": "lighten"},
+             "text": "Call me Ishmael.", "chapter": "Loomings", "drawer": "lighten", "type": "highlight"},
             {"datetime": "2024-01-07T09:00:00", "page": 100, "pageno": 100, "total_pages": 720,
-             "text": "in Loomings", "chapter": "Loomings"},
+             "text": "in Loomings", "chapter": "Loomings", "type": "bookmark"},
         ]},
         "device_id": "dev1",
     }
@@ -518,7 +518,7 @@ def test_pages_read_fills_skimmed_pages_but_not_jumps(client):
         {"book_md5": md5, "page": 95, "start_time": 3000, "duration": 60, "total_pages": 100},
     ]
     payload = {
-        "version": "0.3.0",
+        "version": "0.3.2",
         "books": [{"id": 1, "title": "B", "pages": 100, "total_read_time": 1980,
                    "total_read_pages": 62, "last_open": 3000, "md5": md5}],
         "stats": stats,
@@ -1040,7 +1040,7 @@ def test_plugin_resync_keeps_high_water_totals(client):
 
     def payload(seconds, pages_read, last_open):
         return {
-            "version": "0.3.0",
+            "version": "0.3.2",
             "books": [{"title": "Moby Dick", "authors": "Herman Melville", "pages": 720,
                        "total_read_time": seconds, "total_read_pages": pages_read,
                        "last_open": last_open, "md5": md5}],
@@ -1095,39 +1095,31 @@ def test_db_rolls_back_on_error(client):
         assert con.execute("SELECT COUNT(*) FROM tbr").fetchone()[0] == 0
 
 
-def test_plugin_annotation_types_follow_position(client):
+def test_plugin_import_rejects_annotations_without_a_type(client):
     md5 = "d" * 32
-    payload = {
-        "version": "0.3.0",
+    base = {
+        "version": "0.3.2",
         "books": [{"title": "Type Book", "authors": "A", "pages": 100, "md5": md5}],
         "stats": [],
-        "annotations": {md5: [
-            {"datetime": "2024-01-01T09:00:00", "page": 1, "text": "in Loomings"},
-            {"datetime": "2024-01-02T09:00:00", "page": 2, "text": "in Loomings", "note": "a bookmark note"},
-            {"datetime": "2024-01-03T09:00:00", "page": 3, "text": "Call me Ishmael.", "drawer": "lighten"},
-            {"datetime": "2024-01-04T09:00:00", "page": 4, "text": "Call me Ishmael.", "note": "note", "drawer": "lighten"},
-            {"datetime": "2024-01-05T09:00:00", "page": 5, "text": "text without a position"},
-            {"datetime": "2024-01-06T09:00:00", "page": 6, "color": "yellow"},
-        ]},
     }
-    client.post("/api/plugin/import", json=payload, follow_redirects=False)
+    cases = [
+        {"datetime": "2024-01-01T09:00:00", "page": 1, "text": "in Loomings"},
+        {"datetime": "2024-01-02T09:00:00", "page": 2, "text": "Call me Ishmael.", "type": "quote"},
+    ]
+    for ann in cases:
+        r = client.post(
+            "/api/plugin/import", json=dict(base, annotations={md5: [ann]}), follow_redirects=False
+        )
+        assert r.status_code == 400, "the server no longer guesses a type and rejects anything else"
 
     with sqlite3.connect("athenaeum.db") as c:
-        got = dict(c.execute("SELECT datetime, type FROM annotations").fetchall())
-    assert got == {
-        "2024-01-01T09:00:00": "bookmark",
-        "2024-01-02T09:00:00": "bookmark",
-        "2024-01-03T09:00:00": "highlight",
-        "2024-01-04T09:00:00": "note",
-        "2024-01-05T09:00:00": "bookmark",
-        "2024-01-06T09:00:00": "highlight",
-    }, "KOReader classifies by drawer/colour; bookmark text is the chapter label"
+        assert c.execute("SELECT COUNT(*) FROM annotations").fetchone()[0] == 0
 
 
-def test_fork_supplied_type_wins_over_position_inference(client):
+def test_plugin_annotation_types_come_from_the_payload(client):
     md5 = "f" * 32
     payload = {
-        "version": "0.4.0",
+        "version": "0.3.2",
         "books": [{"title": "Fork Book", "authors": "A", "pages": 100, "md5": md5}],
         "stats": [],
         "annotations": {md5: [
@@ -1142,7 +1134,7 @@ def test_fork_supplied_type_wins_over_position_inference(client):
     with sqlite3.connect("athenaeum.db") as c:
         rows = c.execute("SELECT page_ref, type FROM annotations ORDER BY page_ref").fetchall()
     assert rows == [("1", "bookmark"), ("2", "bookmark"), ("3", "note")], (
-        "the fork's type beats the server's guess, and a re-sync updates the row instead of adding one"
+        "annotations keep the type the payload sends, and a re-sync updates the row instead of adding one"
     )
 
 
@@ -1165,12 +1157,12 @@ def test_manual_annotation_types_follow_content(client):
 def test_editing_a_bookmark_keeps_its_type_and_label(client):
     md5 = "b" * 32
     payload = {
-        "version": "0.3.0",
+        "version": "0.3.2",
         "books": [{"title": "Moby Dick", "authors": "Melville", "pages": 720, "md5": md5}],
         "stats": [],
         "annotations": {md5: [
             {"datetime": "2024-01-07T09:00:00", "page": 100, "pageno": 100,
-             "chapter": "Loomings", "text": "in Loomings", "note": "first"},
+             "chapter": "Loomings", "text": "in Loomings", "note": "first", "type": "bookmark"},
         ]},
     }
     client.post("/api/plugin/import", json=payload)

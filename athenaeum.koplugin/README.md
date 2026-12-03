@@ -8,11 +8,10 @@ alongside upstream on the same device.
 - Upstream version at fork point: `0.3.0`
 
 Upstream 0.3.0 with the rename applied, plus Change 1 of `../PLUGIN_FORK.md`: every
-annotation now carries its `type`, so the server stops guessing it. There is no server-side
-counterpart — `insert_annotation` already prefers a payload `type` and keeps its positional
-guess as the fallback for 0.3.x clients. `VERSION` is `0.3.1`, the in-app updater's first
-findable release, so until Change 3 pushes it to `0.4.0` the `type` field itself is the only
-way to tell a fork payload from an upstream one server side.
+annotation now carries its `type`, so the server stops guessing it. `VERSION` is `0.3.2`,
+the first release that sends the field, and the server's floor matches it: a payload without
+a type gets a 400 instead of a guess, which means rolling this plugin back to 0.3.1 or
+earlier stops the sync entirely.
 
 ## Install
 

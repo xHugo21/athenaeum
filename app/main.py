@@ -1148,15 +1148,16 @@ def plugin_device():
 
 @app.post("/api/plugin/import")
 async def plugin_import(request: Request):
-    # ponytail: version gate is a floor (>= 0.3.0) on purpose, so later plugin bumps keep importing; deliberately not a v0.3.x ceiling.
-    # ceiling: a breaking payload change ships unnoticed, malformed version or JSON raises an unhandled 500.
-    # upgrade: fork the plugin, then pin the exact payload version and validate input, with the /api/plugin/* auth work.
+    # ponytail: version gate is a floor on purpose, so later plugin bumps keep importing; 0.3.2 is the first payload carrying annotation type.
+    # ceiling: a version with three non-numeric parts still raises.
     body = await request.json()
     v = body.get("version", "0.0.0").split(".")
-    if len(v) != 3 or (int(v[0]), int(v[1])) < (0, 3):
-        return JSONResponse({"error": "Unsupported plugin version, need >=0.3.0"}, status_code=400)
+    if len(v) != 3 or tuple(int(p) for p in v) < (0, 3, 2):
+        return JSONResponse({"error": "Unsupported plugin version, need >=0.3.2"}, status_code=400)
     created = 0
     anns = body.get("annotations") or {}
+    if any(a.get("type") not in ("bookmark", "highlight", "note") for g in anns.values() for a in g):
+        return JSONResponse({"error": "Annotation type is required: bookmark, highlight or note"}, status_code=400)
     with db() as con:
         index = book_index(con)
         for book in body.get("books") or []:
@@ -1361,14 +1362,6 @@ def annotation_delete(book_id: int, datetime: str = Form(...), page_ref: str = F
     return RedirectResponse(f"/books/{book_id}#{anchor}", 303)
 
 
-def plugin_ann_type(a: dict) -> str:
-    if not a.get("drawer") and not a.get("color") and not a.get("pos0") and not a.get("pos1"):
-        return "bookmark"
-    if a.get("note") and a.get("text"):
-        return "note"
-    return "highlight"
-
-
 def manual_ann_type(a: dict) -> str:
     if not (a.get("text") or a.get("note")):
         return "bookmark"
@@ -1387,7 +1380,7 @@ def insert_annotation(con, book_id: int, a: dict):
             book_id,
             a.get("datetime"),
             str(a.get("page")),
-            a.get("type") or plugin_ann_type(a),
+            a["type"],
             a.get("text"),
             a.get("note"),
             a.get("chapter"),
