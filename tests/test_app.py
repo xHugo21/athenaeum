@@ -961,6 +961,12 @@ def test_calendar_lists_books_per_day(client):
     assert "No reading logged this month." in r.text
 
 
+def test_calendar_empty_current_month_shows_the_month_state(client):
+    page = client.get(f"/calendar?month={date.today():%Y-%m}").text
+    assert "No reading logged this month." in page, "nothing logged means no day to select"
+    assert "No reading logged for this day." not in page
+
+
 def test_day_pages_add_up_when_books_share_page_numbers(workdir):
     with TestClient(app):
         pass

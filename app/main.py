@@ -707,7 +707,7 @@ def calendar_page(request: Request):
     if not selected_date or (selected_date.year, selected_date.month) != (first.year, first.month):
         selected = (
             today.isoformat()
-            if (today.year, today.month) == (first.year, first.month)
+            if by_day and (today.year, today.month) == (first.year, first.month)
             else (max(by_day) if by_day else "")
         )
     info = by_day.get(selected, {"books": [], "seconds": 0, "pages": 0})
