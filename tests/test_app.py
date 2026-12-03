@@ -23,6 +23,20 @@ class FakeResp:
         return self.payload
 
 
+def http_stub(routes):
+    """Answer httpx.get by URL fragment; "404" stands for a miss."""
+
+    def get(url, **kwargs):
+        for fragment, response in routes.items():
+            if fragment in str(url):
+                if response == "404":
+                    break
+                return response
+        return type("R", (), {"status_code": 404, "json": lambda self: {}})()
+
+    return get
+
+
 @pytest.fixture
 def workdir(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
@@ -1595,12 +1609,11 @@ def test_vocabulary_definition_lookup(client, monkeypatch):
     client.post("/api/plugin/import", json=vocab_payload(
         vocab=[{"word": "anathema", "title": "Ulysses", "create_time": 1}],
     ))
-    monkeypatch.setattr(
-        main.httpx, "get",
-        lambda *a, **k: FakeResp(
+    monkeypatch.setattr(main.httpx, "get", http_stub({
+        "dictionaryapi.dev": FakeResp(
             [{"meanings": [{"partOfSpeech": "noun", "definitions": [{"definition": "a thing detested"}]}]}]
         ),
-    )
+    }))
     r = client.post("/vocabulary/define", data={"word": "anathema", "next": "/vocabulary"}, follow_redirects=False)
     assert r.status_code == 303
     with sqlite3.connect("athenaeum.db") as c:
@@ -1610,8 +1623,7 @@ def test_vocabulary_definition_lookup(client, monkeypatch):
 
 def test_vocabulary_definition_missing_is_cached(client, monkeypatch):
     client.post("/api/plugin/import", json=vocab_payload(vocab=[{"word": "zzz", "create_time": 1}]))
-    monkeypatch.setattr(main.httpx, "get", lambda *a, **k: FakeResp({}))
-    monkeypatch.setattr(main.httpx, "get", lambda *a, **k: type("R", (), {"status_code": 404, "json": lambda self: None})())
+    monkeypatch.setattr(main.httpx, "get", http_stub({}))
     client.post("/vocabulary/define", data={"word": "zzz", "next": "/vocabulary"})
     with sqlite3.connect("athenaeum.db") as c:
         assert c.execute("SELECT definition FROM vocabulary WHERE word='zzz'").fetchone()[0] == ""
@@ -1619,12 +1631,11 @@ def test_vocabulary_definition_missing_is_cached(client, monkeypatch):
 
 def test_meaning_first_looks_the_definition_up(client, monkeypatch):
     client.post("/api/plugin/import", json=vocab_payload(vocab=[{"word": "kanly", "create_time": 1}]))
-    monkeypatch.setattr(
-        main.httpx, "get",
-        lambda *a, **k: FakeResp(
+    monkeypatch.setattr(main.httpx, "get", http_stub({
+        "dictionaryapi.dev": FakeResp(
             [{"meanings": [{"partOfSpeech": "noun", "definitions": [{"definition": "a formal feud"}]}]}]
         ),
-    )
+    }))
     html = client.get("/vocabulary/study?side=definition").text
     front = re.search(r'<button class="flashcard-front".*?</button>', html, re.S).group(0)
     assert "a formal feud" in front, "meaning-first fetches the missing definition so the card has a front"
@@ -1662,11 +1673,90 @@ def test_study_card_drops_the_book_and_the_extra_buttons(client):
 
 def test_definition_lookup_answers_json_for_the_card(client, monkeypatch):
     client.post("/api/plugin/import", json=vocab_payload(vocab=[{"word": "anathema", "create_time": 1}]))
-    monkeypatch.setattr(
-        main.httpx, "get",
-        lambda *a, **k: FakeResp(
+    monkeypatch.setattr(main.httpx, "get", http_stub({
+        "dictionaryapi.dev": FakeResp(
             [{"meanings": [{"partOfSpeech": "noun", "definitions": [{"definition": "a thing detested"}]}]}]
         ),
-    )
+    }))
     r = client.post("/vocabulary/define", data={"word": "anathema"}, headers={"Accept": "application/json"})
     assert r.status_code == 200 and r.json() == {"definition": "noun: a thing detested"}
+
+
+def test_vocabulary_defines_spanish_words_from_wikcionario(client, monkeypatch):
+    client.post("/api/plugin/import", json=vocab_payload(vocab=[{"word": "atisbar", "create_time": 1}]))
+    extract = (
+        "\n== Español ==\n\n=== Etimología ===\nDe avistar.\n\n"
+        "==== Verbo transitivo ====\n\n1\nMirar, observar con cuidado.\nSinónimos: espiar.\n2\nVislumbrar.\n\n"
+        "==== Traducciones ====\n"
+    )
+    monkeypatch.setattr(main.httpx, "get", http_stub({
+        "es.wiktionary.org": FakeResp({"query": {"pages": {"1": {"extract": extract}}}}),
+        "rae-api.com": FakeResp({"data": {"meanings": [{"senses": [{"description": "la segunda fuente"}]}]}}),
+    }))
+    html = client.get("/vocabulary/study?side=definition").text
+    front = re.search(r'<button class="flashcard-front".*?</button>', html, re.S).group(0)
+    assert "Mirar, observar con cuidado." in front and "Vislumbrar." in front
+    assert "la segunda fuente" not in front, "the first source that answers wins"
+    with sqlite3.connect("athenaeum.db") as c:
+        assert c.execute("SELECT definition FROM vocabulary WHERE word='atisbar'").fetchone()[0] == (
+            "verbo transitivo: Mirar, observar con cuidado.\nverbo transitivo: Vislumbrar."
+        )
+
+
+def test_vocabulary_falls_back_to_rae_when_wikcionario_has_no_page(client, monkeypatch):
+    client.post("/api/plugin/import", json=vocab_payload(vocab=[{"word": "lacónica", "create_time": 1}]))
+    monkeypatch.setattr(main.httpx, "get", http_stub({
+        "es.wiktionary.org": FakeResp({"query": {"pages": {"-1": {"missing": ""}}}}),
+        "rae-api.com": FakeResp({"data": {"meanings": [{"senses": [
+            {"description": "Breve, conciso, compendioso", "category_labels": ["adjetivo"]},
+        ]}]}}),
+    }))
+    html = client.get("/vocabulary/study?side=definition").text
+    assert "adjetivo: Breve, conciso, compendioso" in html
+
+
+def test_vocabulary_still_answers_english_words(client, monkeypatch):
+    client.post("/api/plugin/import", json=vocab_payload(vocab=[{"word": "prescience", "create_time": 1}]))
+    monkeypatch.setattr(main.httpx, "get", http_stub({
+        "es.wiktionary.org": FakeResp({"query": {"pages": {"-1": {"missing": ""}}}}),
+        "rae-api.com": "404",
+        "dictionaryapi.dev": FakeResp(
+            [{"meanings": [{"partOfSpeech": "noun", "definitions": [{"definition": "knowledge of what comes"}]}]}]
+        ),
+    }))
+    html = client.get("/vocabulary/study?side=definition").text
+    assert "noun: knowledge of what comes" in html
+
+
+def test_migrate_retries_words_cached_as_missing(workdir):
+    con = sqlite3.connect("athenaeum.db")
+    con.execute("CREATE TABLE books (id INTEGER PRIMARY KEY, title TEXT NOT NULL, md5 TEXT)")
+    con.execute(
+        "CREATE TABLE vocabulary (word TEXT PRIMARY KEY, book_id INTEGER, book_title TEXT, create_time INTEGER,"
+        " prev_context TEXT, next_context TEXT, learned INTEGER NOT NULL DEFAULT 0, definition TEXT)"
+    )
+    con.execute("INSERT INTO vocabulary (word, definition) VALUES ('lacuna', ''), ('kanly', 'noun: a feud')")
+    migrate(con)
+    assert dict(con.execute("SELECT word, definition FROM vocabulary")) == {"lacuna": None, "kanly": "noun: a feud"}
+
+    con.execute("UPDATE vocabulary SET definition='' WHERE word='lacuna'")
+    migrate(con)
+    assert con.execute("SELECT definition FROM vocabulary WHERE word='lacuna'").fetchone()[0] == "", \
+        "a miss found after the migration stays cached"
+
+
+def test_migrate_rebuilds_the_old_vocabulary_table(workdir):
+    con = sqlite3.connect("athenaeum.db")
+    con.executescript(
+        """
+        CREATE TABLE vocabulary (
+          word TEXT PRIMARY KEY, book_title TEXT, added_at INTEGER NOT NULL,
+          reviewed_at INTEGER, reviews INTEGER NOT NULL DEFAULT 0,
+          context_before TEXT, context_after TEXT, quote TEXT);
+        INSERT INTO vocabulary (word, book_title, added_at, context_before, context_after)
+          VALUES ('kanly', 'Dune', 1700000000, 'The ', ' was feared.');
+        """
+    )
+    migrate(con)
+    rows = con.execute("SELECT word, book_title, create_time, prev_context, next_context, learned FROM vocabulary").fetchall()
+    assert rows == [("kanly", "Dune", 1700000000, "The ", " was feared.", 0)]

@@ -189,6 +189,23 @@ CREATE INDEX IF NOT EXISTS idx_book_labels_label ON book_labels(label_id);
 
 
 def migrate(con):
+    vcols = {r[1] for r in con.execute("PRAGMA table_info(vocabulary)")}
+    if vcols and "book_id" not in vcols:
+        legacy = con.execute(
+            "SELECT word, book_title, added_at, context_before, context_after FROM vocabulary"
+        ).fetchall()
+        con.execute("DROP TABLE vocabulary")
+        con.executescript(SCHEMA)
+        con.executemany(
+            "INSERT OR IGNORE INTO vocabulary (word, book_title, create_time, prev_context, next_context)"
+            " VALUES (?,?,?,?,?)",
+            legacy,
+        )
+    if con.execute("PRAGMA user_version").fetchone()[0] < 1:
+        # Cached misses came from an English-only lookup: ask again in Spanish.
+        if con.execute("SELECT 1 FROM sqlite_master WHERE name='vocabulary'").fetchone():
+            con.execute("UPDATE vocabulary SET definition=NULL WHERE definition=''")
+        con.execute("PRAGMA user_version = 1")
     cols = {r[1] for r in con.execute("PRAGMA table_info(books)")}
     if "status" not in cols:
         con.execute("ALTER TABLE books ADD COLUMN status TEXT NOT NULL DEFAULT 'reading'")
@@ -1626,7 +1643,86 @@ async def upload_cover(book_id: int, cover: UploadFile):
 
 
 def fetch_definition(word: str) -> str | None:
-    # None means "try again later", "" means the dictionary has nothing for this word.
+    # None means "try again later", "" means no source knows this word.
+    retry = False
+    for source in (wikcionario_definition, rae_definition, dictionary_definition):
+        found = source(word)
+        if found:
+            return found
+        retry = retry or found is None
+    return None if retry else ""
+
+
+SKIP_SECTIONS = ("conjugaci", "traducci", "referencias", "anagramas", "etimolog", "véase", "locuciones", "refranes")
+
+
+def wikcionario_definition(word: str) -> str | None:
+    try:
+        r = httpx.get(
+            "https://es.wiktionary.org/w/api.php",
+            params={"action": "query", "prop": "extracts", "explaintext": 1, "format": "json", "titles": word},
+            headers={"User-Agent": "athenaeum"},
+            timeout=10,
+        )
+    except httpx.HTTPError:
+        return None
+    if r.status_code == 404:
+        return ""
+    if r.status_code != 200:
+        return None
+    try:
+        page = next(iter(r.json()["query"]["pages"].values()))
+    except (ValueError, TypeError, KeyError, StopIteration):
+        return None
+    if "extract" not in page:
+        return ""
+    return wikcionario_lines(page["extract"])
+
+
+def wikcionario_lines(extract: str) -> str:
+    lines = extract.splitlines()
+    heading, found = "", []
+    for i, line in enumerate(lines):
+        if line.startswith("=="):
+            level = len(line) - len(line.lstrip("="))
+            heading = line.strip("= ").lower() if level == 4 else ""
+            continue
+        if not heading or heading.startswith(SKIP_SECTIONS) or len(found) == 3:
+            continue
+        match = re.match(r"\d{1,2}\.?\s*(.*)", line.strip())
+        if not match:
+            continue
+        text = match.group(1)
+        if len(text) <= 25:
+            text = next((l.strip() for l in lines[i + 1:] if l.strip()), "")
+        if text:
+            found.append(f"{heading}: {text}")
+    return "\n".join(found)
+
+
+def rae_definition(word: str) -> str | None:
+    try:
+        r = httpx.get(f"https://rae-api.com/api/words/{quote(word)}", timeout=10)
+    except httpx.HTTPError:
+        return None
+    if r.status_code == 404:
+        return ""
+    if r.status_code != 200:
+        return None
+    try:
+        meanings = r.json()["data"]["meanings"]
+    except (ValueError, KeyError, TypeError):
+        return None
+    lines = []
+    for meaning in meanings or []:
+        for sense in (meaning.get("senses") or [])[:1]:
+            if sense.get("description"):
+                labels = ", ".join(sense.get("category_labels") or [])
+                lines.append(f"{labels}: {sense['description']}" if labels else sense["description"])
+    return "\n".join(lines[:3])
+
+
+def dictionary_definition(word: str) -> str | None:
     try:
         r = httpx.get(f"https://api.dictionaryapi.dev/api/v2/entries/en/{quote(word)}", timeout=10)
     except httpx.HTTPError:
