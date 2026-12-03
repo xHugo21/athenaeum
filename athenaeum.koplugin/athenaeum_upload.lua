@@ -8,10 +8,8 @@ local AthenaeumSettings = require("athenaeum_settings")
 local logger = require("logger")
 local UIManager = require("ui/uimanager")
 local const = require("athenaeum_const")
-local Device = require("device")
 
 local API_UPLOAD_LOCATION = "/api/plugin/import"
-local API_DEVICE_LOCATION = "/api/plugin/device"
 
 local AthenaeumUpload = {}
 
@@ -37,22 +35,6 @@ local function render_response_message(response, prefix, default_text)
   UIManager:show(InfoMessage:new({
     text = _(text),
   }))
-end
-
-local function send_device_data(server_url, silent)
-  local url = server_url .. API_DEVICE_LOCATION
-  local body = {
-    id = G_reader_settings:readSetting("device_id"),
-    model = Device.model,
-    version = const.VERSION,
-  }
-  body = JSON.encode(body)
-
-  local ok, response = callApi("POST", url, get_headers(body), body)
-
-  if ok ~= true and not silent then
-    render_response_message(response, "Error:", "Unable to register device.")
-  end
 end
 
 local function send_statistics_data(server_url, silent)
@@ -93,7 +75,6 @@ end
 -- Send annotations for a specific book
 local function send_book_annotations(server_url, book_md5, annotations, total_pages, book_metadata)
   local url = server_url .. API_UPLOAD_LOCATION
-  local device_id = G_reader_settings:readSetting("device_id")
 
   -- Clean up annotations for JSON serialization
   local cleaned_annotations = AthenaeumAnnotationReader.cleanAnnotations(annotations, total_pages)
@@ -131,7 +112,6 @@ local function send_book_annotations(server_url, book_md5, annotations, total_pa
     stats = {}, -- empty stats on annotations sync path, handled server side
     books = { book_to_send }, -- Always send book metadata for FK constraint
     annotations = annotations_by_book,
-    device_id = device_id,
     version = const.VERSION,
   }
 
@@ -245,7 +225,6 @@ function AthenaeumUpload.syncCurrentBook(server_url, silent)
     return
   end
 
-  send_device_data(server_url, silent)
   send_statistics_data(server_url, silent)
 end
 
@@ -257,8 +236,6 @@ function AthenaeumUpload.syncAllBooks(server_url, progress_callback)
     }))
     return
   end
-
-  send_device_data(server_url, true) -- silent
 
   -- First, sync all statistics data from the database
   -- This includes all reading progress (page_stat_data) and book metadata

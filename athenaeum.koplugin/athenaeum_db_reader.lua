@@ -131,8 +131,6 @@ function AthenaeumDbReader.progressData()
 
   local book_data = AthenaeumDbReader.bookData()
 
-  local device_id = G_reader_settings:readSetting("device_id")
-
   for i = 1, rows do
     local book_id = tonumber(result[1][i])
     local book_md5 = get_md5_by_id(book_data, book_id)
@@ -148,7 +146,6 @@ function AthenaeumDbReader.progressData()
       duration = tonumber(result[4][i]),
       total_pages = tonumber(result[5][i]),
       book_md5 = book_md5,
-      device_id = device_id,
     })
 
     ::continue::
