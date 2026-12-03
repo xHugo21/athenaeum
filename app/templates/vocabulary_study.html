@@ -4,18 +4,23 @@
 <style>
   .study-wrap { max-width: 680px; margin-inline: auto; }
   .flashcard {
+    display: grid;
     margin-top: 20px;
     border: 1px solid var(--line); border-radius: var(--r-lg);
     background: var(--surface); box-shadow: var(--shadow-1);
   }
+  .flashcard-front, .flashcard-back { grid-area: 1 / 1; min-height: 320px; }
   .flashcard-front {
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
-    width: 100%; min-height: 260px; padding: 36px 28px;
+    width: 100%; padding: 36px 28px;
     border: 0; border-radius: var(--r-lg); background: none; color: var(--text);
     font: inherit; text-align: center; cursor: pointer;
   }
   .flashcard-front:hover { background: var(--surface-2); }
-  .flashcard-back { padding: 28px; }
+  .flashcard-back { display: flex; flex-direction: column; justify-content: center; padding: 28px; }
+  .flashcard:focus-visible { outline: none; }
+  .flashcard:not([data-flipped]) .flashcard-back,
+  .flashcard[data-flipped] .flashcard-front { visibility: hidden; }
   .flashcard-word { font-size: 26px; font-weight: 600; letter-spacing: -.02em; line-height: 1.2; }
   .flashcard-def { font-size: 15px; line-height: 1.55; color: var(--text-2); white-space: pre-line; }
   .flashcard-front .flashcard-def { max-width: 46ch; font-size: 17px; color: var(--text); }
@@ -31,10 +36,11 @@
     min-width: 16px; padding: 1px 4px; border: 1px solid var(--line-2); border-radius: 4px;
     font: 500 10px/1.5 "Geist Mono", ui-monospace, monospace; text-align: center;
   }
-  .flashcard-back:not([hidden]), .flashcard-front:not([hidden]) { animation: card-in .18s ease; }
+  .flashcard[data-flipped] .flashcard-back, .flashcard:not([data-flipped]) .flashcard-front { animation: card-in .18s ease; }
   @keyframes card-in { from { opacity: 0; transform: translateY(4px); } }
   @media (max-width: 640px) {
-    .flashcard-front { min-height: 220px; padding: 28px 20px; }
+    .flashcard-front, .flashcard-back { min-height: 440px; }
+    .flashcard-front { padding: 28px 20px; }
     .flashcard-back { padding: 20px; }
     .flashcard-word { font-size: 22px; }
     .flashcard-actions form, .flashcard-actions .btn { width: 100%; }
@@ -54,7 +60,7 @@
   </div>
 
   {% if v %}
-  <div class="flashcard" data-word="{{ v['word'] }}">
+  <div class="flashcard" tabindex="-1" data-word="{{ v['word'] }}">
     <button class="flashcard-front" type="button" id="card-front" aria-controls="card-back" aria-expanded="false">
       {% if front == 'definition' %}
       <span class="flashcard-def">{{ v['definition'] }}</span>
@@ -64,7 +70,7 @@
       <span class="flashcard-hint">Tap to flip</span>
     </button>
 
-    <div class="flashcard-back" id="card-back" tabindex="-1" hidden>
+    <div class="flashcard-back" id="card-back">
       <p class="flashcard-word">{{ v['word'] }}</p>
       {% if v['definition'] %}
       <p class="flashcard-def">{{ v['definition'] }}</p>
@@ -83,7 +89,7 @@
           <input type="hidden" name="word" value="{{ v['word'] }}">
           <input type="hidden" name="learned" value="1">
           <input type="hidden" name="next" value="/vocabulary/study?side={{ side }}{% if next_word %}&amp;word={{ next_word | urlencode }}{% endif %}">
-          <button class="btn btn-primary" type="submit"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"/></svg>I knew it</button>
+          <button class="btn btn-primary" type="submit"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"/></svg>Learned</button>
         </form>
       </div>
     </div>
@@ -114,7 +120,7 @@
   <p class="flashcard-keys">
     <span><kbd>space</kbd> flip</span>
     <span><kbd>←</kbd><kbd>→</kbd> cards</span>
-    <span><kbd>⌘</kbd><kbd>↵</kbd> knew it</span>
+    <span><kbd>⌘</kbd><kbd>↵</kbd> learned</span>
   </p>
   {% else %}
   <div class="empty">Nothing left to learn. <a href="/vocabulary?show=learned">Look at the words you know</a>.</div>
@@ -128,7 +134,8 @@
     const front = document.getElementById('card-front');
     const back = document.getElementById('card-back');
     if (!front || !back) return;
-    const word = front.closest('.flashcard').dataset.word;
+    const card = front.closest('.flashcard');
+    const word = card.dataset.word;
     const def = document.getElementById('card-def');
     const lookup = async () => {
       if (!def || !def.dataset.pending) return;
@@ -153,12 +160,12 @@
       }
     };
     const flip = open => {
-      front.hidden = open;
-      back.hidden = !open;
+      card.toggleAttribute('data-flipped', open);
       front.setAttribute('aria-expanded', String(open));
-      (open ? back : front).focus();
+      card.focus();
       if (open) lookup();
     };
+    const flipped = () => card.hasAttribute('data-flipped');
     front.addEventListener('click', () => flip(true));
     if (def) def.addEventListener('click', lookup);
     const learn = document.getElementById('card-learn');
@@ -167,14 +174,14 @@
       if (typing(e.target)) return;
       if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
         e.preventDefault();
-        if (back.hidden) flip(true);
-        else if (learn) learn.requestSubmit();
+        if (flipped()) learn.requestSubmit();
+        else flip(true);
         return;
       }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === ' ' && e.target.tagName !== 'BUTTON') {
         e.preventDefault();
-        flip(back.hidden);
+        flip(!flipped());
       } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
         const link = document.querySelector(
           e.key === 'ArrowRight' ? '.flashcard-nav a[rel="next"]' : '.flashcard-nav a[rel="prev"]'
