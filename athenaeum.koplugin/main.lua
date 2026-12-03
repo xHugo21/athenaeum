@@ -99,9 +99,9 @@ function athenaeum:addToMainMenu(menu_items)
         callback = function()
           local const = require("athenaeum_const")
           UIManager:show(InfoMessage:new({
-            text = "Athenaeum fork of the KoInsight sync plugin.\n\nPlugin version: "
-              .. const.VERSION
-              .. "\n\nUpstream: https://github.com/Ko-Insight/KoInsight",
+            text = "Plugin version: "
+                .. const.VERSION
+                .. "\n\nhttps://github.com/xHugo21/athenaeum",
           }))
         end,
       },
@@ -355,6 +355,7 @@ function athenaeum:isWiFiConnected()
   logger.dbg("[Athenaeum] WiFi status - On:", result and "true" or "false")
   return result
 end
+
 function athenaeum:initMenuOrder()
   local menu_order_modules = {
     "ui/elements/filemanager_menu_order",
