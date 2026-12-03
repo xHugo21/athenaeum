@@ -65,6 +65,8 @@ services:
     restart: unless-stopped
     environment:
       - ATHENAEUM_PASSWORD=changeme
+      # Optional: when set, the plugin must send it as X-API-Key (Tools → Athenaeum → Set server URL and API key)
+      - ATHENAEUM_PLUGIN_TOKEN=
       # Optional: raises the Google Books search rate limit (https://console.cloud.google.com/apis/library/books.googleapis.com)
       - GOOGLE_BOOKS_API_KEY=
 ```
@@ -74,7 +76,9 @@ services:
 Syncs books, reading stats, highlights, notes and bookmarks straight from the device over Wi-Fi.
 
 1. Grab `athenaeum.koplugin.zip` from the latest [`plugin-v*` release](https://github.com/xHugo21/athenaeum/releases) (or copy the `athenaeum.koplugin/` folder from this repo) and unpack it into `koreader/plugins/`.
-2. Restart KOReader, then **Tools → Athenaeum → Set server URL** and enter your athenaeum URL.
+2. Restart KOReader, then **Tools → Athenaeum → Set server URL and API key** and enter your athenaeum URL plus the key, if the server sets `ATHENAEUM_PLUGIN_TOKEN`.
 3. **Tools → Athenaeum → Synchronize data**.
+
+The two plugin endpoints stay open when `ATHENAEUM_PLUGIN_TOKEN` is unset, so an instance reachable from the internet is writable by anyone. Set it, and serve over HTTPS: the key travels in a header and the payload in the body.
 
 KOReader plugin built on top of deprecated [koinsight.koplugin](https://github.com/Ko-Insight/KoInsight/tree/master/plugins/koinsight.koplugin)
