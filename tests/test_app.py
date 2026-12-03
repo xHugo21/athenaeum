@@ -1496,3 +1496,119 @@ def test_spine_colors(tmp_path):
     assert bg == "#efece4" and fg == "#1c1c1e"
 
     assert main.spine_colors(str(tmp_path / "missing.png")) == ("", "")
+
+
+def vocab_payload(books=None, vocab=None):
+    return {
+        "version": "0.4.0",
+        "books": books if books is not None else [
+            {"id": 1, "title": "Dune", "authors": "Frank Herbert", "pages": 500, "md5": "d" * 32}
+        ],
+        "stats": [],
+        "annotations": {},
+        "vocab": vocab if vocab is not None else [
+            {"word": "prescience", "title": "Dune", "create_time": 1700000000,
+             "prev_context": "The ", "next_context": " of the Guild was feared."},
+        ],
+    }
+
+
+def test_plugin_vocabulary_import_and_learned_sticks(client):
+    payload = vocab_payload()
+    assert client.post("/api/plugin/import", json=payload).status_code == 200
+
+    html = client.get("/vocabulary").text
+    assert "prescience" in html and "of the Guild was feared." in html
+    assert 'href="/books/1"' in html, "a synced word links back to its book"
+
+    r = client.post("/vocabulary/learn", data={"word": "prescience", "learned": 1, "next": "/vocabulary"}, follow_redirects=False)
+    assert r.status_code == 303
+    assert "prescience" not in client.get("/vocabulary").text
+    assert "prescience" in client.get("/vocabulary?show=learned").text
+
+    client.post("/api/plugin/import", json=payload)
+    with sqlite3.connect("athenaeum.db") as c:
+        assert c.execute("SELECT COUNT(*) FROM vocabulary").fetchone()[0] == 1, "re-sync must not duplicate words"
+        assert c.execute("SELECT learned FROM vocabulary WHERE word='prescience'").fetchone()[0] == 1, \
+            "re-sync must keep the learned flag"
+
+    client.post("/vocabulary/learn", data={"word": "prescience", "learned": 0, "next": "/vocabulary"})
+    assert "prescience" in client.get("/vocabulary").text
+
+
+def test_vocabulary_study_card(client):
+    client.post("/api/plugin/import", json=vocab_payload())
+    html = client.get("/vocabulary/study").text
+    assert 'id="card-front"' in html and 'id="card-back" hidden' in html
+    assert "of the Guild was feared." in html and "I knew it" in html
+    assert "Word first" in html and "Meaning first" in html
+
+    client.post("/vocabulary/learn", data={"word": "prescience", "learned": 1, "next": "/vocabulary/study"})
+    assert "Nothing left to learn" in client.get("/vocabulary/study").text
+
+
+def test_vocabulary_study_shows_one_face_at_a_time(client):
+    client.post("/api/plugin/import", json=vocab_payload(vocab=[{
+        "word": "anathema", "title": "Ulysses", "create_time": 1,
+        "prev_context": "It was ", "next_context": " to them.",
+    }]))
+    with sqlite3.connect("athenaeum.db") as c:
+        c.execute("UPDATE vocabulary SET definition='noun: a thing detested' WHERE word='anathema'")
+
+    def front(side):
+        html = client.get(f"/vocabulary/study?side={side}").text
+        return re.search(r'<button class="flashcard-front".*?</button>', html, re.S).group(0)
+
+    assert "anathema" in front("word") and "detested" not in front("word")
+    assert "detested" in front("definition") and "anathema" not in front("definition")
+
+
+def test_vocabulary_study_falls_back_to_the_word_without_a_definition(client):
+    client.post("/api/plugin/import", json=vocab_payload(vocab=[{"word": "lacuna", "create_time": 1}]))
+    with sqlite3.connect("athenaeum.db") as c:
+        c.execute("UPDATE vocabulary SET definition='' WHERE word='lacuna'")
+    html = client.get("/vocabulary/study?side=definition").text
+    front = re.search(r'<button class="flashcard-front".*?</button>', html, re.S).group(0)
+    assert "lacuna" in front, "a word the dictionary lacks still gets the word as its front"
+    assert "The dictionary has no entry" in html
+
+
+def test_vocabulary_definition_lookup(client, monkeypatch):
+    client.post("/api/plugin/import", json=vocab_payload(
+        vocab=[{"word": "anathema", "title": "Ulysses", "create_time": 1}],
+    ))
+    monkeypatch.setattr(
+        main.httpx, "get",
+        lambda *a, **k: FakeResp(
+            [{"meanings": [{"partOfSpeech": "noun", "definitions": [{"definition": "a thing detested"}]}]}]
+        ),
+    )
+    r = client.post("/vocabulary/define", data={"word": "anathema", "next": "/vocabulary"}, follow_redirects=False)
+    assert r.status_code == 303
+    with sqlite3.connect("athenaeum.db") as c:
+        assert c.execute("SELECT definition FROM vocabulary WHERE word='anathema'").fetchone()[0] == "noun: a thing detested"
+    assert "a thing detested" in client.get("/vocabulary").text
+
+
+def test_vocabulary_definition_missing_is_cached(client, monkeypatch):
+    client.post("/api/plugin/import", json=vocab_payload(vocab=[{"word": "zzz", "create_time": 1}]))
+    monkeypatch.setattr(main.httpx, "get", lambda *a, **k: FakeResp({}))
+    monkeypatch.setattr(main.httpx, "get", lambda *a, **k: type("R", (), {"status_code": 404, "json": lambda self: None})())
+    client.post("/vocabulary/define", data={"word": "zzz", "next": "/vocabulary"})
+    with sqlite3.connect("athenaeum.db") as c:
+        assert c.execute("SELECT definition FROM vocabulary WHERE word='zzz'").fetchone()[0] == ""
+
+
+def test_meaning_first_looks_the_definition_up(client, monkeypatch):
+    client.post("/api/plugin/import", json=vocab_payload(vocab=[{"word": "kanly", "create_time": 1}]))
+    monkeypatch.setattr(
+        main.httpx, "get",
+        lambda *a, **k: FakeResp(
+            [{"meanings": [{"partOfSpeech": "noun", "definitions": [{"definition": "a formal feud"}]}]}]
+        ),
+    )
+    html = client.get("/vocabulary/study?side=definition").text
+    front = re.search(r'<button class="flashcard-front".*?</button>', html, re.S).group(0)
+    assert "a formal feud" in front, "meaning-first fetches the missing definition so the card has a front"
+    with sqlite3.connect("athenaeum.db") as c:
+        assert c.execute("SELECT definition FROM vocabulary WHERE word='kanly'").fetchone()[0] == "noun: a formal feud"
