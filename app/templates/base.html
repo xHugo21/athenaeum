@@ -175,7 +175,11 @@
     trigger.setAttribute('aria-keyshortcuts', mac ? 'Meta+K' : 'Control+K');
     const topbar = document.querySelector('.topbar');
     const content = document.getElementById('content');
+    const USAGE_KEY = 'athenaeum-palette-usage';
+    const DAY = 86400000;
     let books = null, loading = null, options = [], active = -1, opener = null;
+    let usage = {};
+    try { usage = JSON.parse(localStorage.getItem(USAGE_KEY)) || {}; } catch {}
 
     const go = href => { close(false); location.href = href; };
     const can = id => document.getElementById(id) !== null;
@@ -214,14 +218,28 @@
       return s;
     }
 
+    function frecency(key) {
+      const u = usage[key];
+      if (!u) return 0;
+      return Math.min(40, 12 * Math.log2(1 + u.n)) * Math.exp(-(Date.now() - u.t) / (45 * DAY));
+    }
+
+    function remember(key) {
+      usage[key] = { n: (usage[key]?.n || 0) + 1, t: Date.now() };
+      try { localStorage.setItem(USAGE_KEY, JSON.stringify(usage)); } catch {}
+    }
+
     function bookItems(q) {
       if (!books) return [];
       return books
-        .map(b => ({
-          key: `book-${b.id}`, icon: 'i-book', title: b.title, hint: b.author || 'Unknown author',
-          score: Math.max(score(b.title, q), score(b.author, q)),
-          run: () => go(`/books/${b.id}`),
-        }))
+        .map(b => {
+          const key = `book-${b.id}`;
+          return {
+            key, icon: 'i-book', title: b.title, hint: b.author || 'Unknown author',
+            score: Math.max(score(b.title, q), score(b.author, q)) + frecency(key),
+            run: () => go(`/books/${b.id}`),
+          };
+        })
         .filter(i => i.score > 0)
         .sort((a, b) => b.score - a.score)
         .slice(0, 6);
@@ -230,7 +248,7 @@
     function ranked(section, q) {
       return COMMANDS
         .filter(c => c.section === section && (!c.visible || c.visible()))
-        .map(c => ({ ...c, score: Math.max(score(c.title, q), score(c.keywords, q)) }))
+        .map(c => ({ ...c, score: Math.max(score(c.title, q), score(c.keywords, q)) + frecency(c.key) }))
         .filter(c => c.score > 0)
         .sort((a, b) => b.score - a.score);
     }
@@ -265,7 +283,7 @@
         hint.textContent = item.hint;
         el.append(hint);
       }
-      el.addEventListener('click', () => item.run());
+      el.addEventListener('click', () => { remember(item.key); item.run(); });
       el.addEventListener('mousemove', () => setActive(options.indexOf(el)));
       return el;
     }
