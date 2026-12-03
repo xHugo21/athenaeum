@@ -1565,14 +1565,30 @@ def test_vocabulary_study_shows_one_face_at_a_time(client):
     assert "detested" in front("definition") and "anathema" not in front("definition")
 
 
-def test_vocabulary_study_falls_back_to_the_word_without_a_definition(client):
-    client.post("/api/plugin/import", json=vocab_payload(vocab=[{"word": "lacuna", "create_time": 1}]))
+def test_vocabulary_study_skips_words_without_a_definition(client):
+    client.post("/api/plugin/import", json=vocab_payload(vocab=[
+        {"word": "lacuna", "create_time": 2},
+        {"word": "anathema", "create_time": 1},
+    ]))
     with sqlite3.connect("athenaeum.db") as c:
         c.execute("UPDATE vocabulary SET definition='' WHERE word='lacuna'")
-    html = client.get("/vocabulary/study?side=definition").text
-    front = re.search(r'<button class="flashcard-front".*?</button>', html, re.S).group(0)
-    assert "lacuna" in front, "a word the dictionary lacks still gets the word as its front"
-    assert "The dictionary has no entry" in html
+        c.execute("UPDATE vocabulary SET definition='noun: a thing detested' WHERE word='anathema'")
+    html = client.get("/vocabulary/study").text
+    assert "anathema" in html and "lacuna" not in html, "a word with no entry never reaches the cards"
+    assert "1 to learn" in html and "1 of 1" in html, "the count and the queue agree"
+
+    with sqlite3.connect("athenaeum.db") as c:
+        c.execute("UPDATE vocabulary SET learned=1 WHERE word='anathema'")
+    html = client.get("/vocabulary/study").text
+    assert "Nothing left to learn" in html and "1 word with no dictionary entry" in html
+
+
+def test_vocabulary_offers_study_only_for_words_with_a_definition(client):
+    client.post("/api/plugin/import", json=vocab_payload(vocab=[{"word": "lacuna", "create_time": 1}]))
+    assert 'href="/vocabulary/study"' in client.get("/vocabulary").text, "an unlooked word is still studiable"
+    with sqlite3.connect("athenaeum.db") as c:
+        c.execute("UPDATE vocabulary SET definition='' WHERE word='lacuna'")
+    assert 'href="/vocabulary/study"' not in client.get("/vocabulary").text
 
 
 def test_vocabulary_definition_lookup(client, monkeypatch):

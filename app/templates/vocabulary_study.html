@@ -123,7 +123,10 @@
     <span><kbd>⌘</kbd><kbd>↵</kbd> learned</span>
   </p>
   {% else %}
-  <div class="empty">Nothing left to learn. <a href="/vocabulary?show=learned">Look at the words you know</a>.</div>
+  <div class="empty">
+    Nothing left to learn. <a href="/vocabulary?show=learned">Look at the words you know</a>.
+    {% if skipped %}<p style="margin-top:8px">Out of the cards: {{ skipped }} word{{ 's' if skipped > 1 }} with no dictionary entry.</p>{% endif %}
+  </div>
   {% endif %}
 </div>
 {% endblock %}

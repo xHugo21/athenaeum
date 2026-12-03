@@ -21,7 +21,7 @@
     <span class="count num">{{ total }} words · {{ pending }} to learn</span>
   </div>
   <div class="actions">
-    {% if pending %}
+    {% if studiable %}
     <a class="btn btn-primary" href="/vocabulary/study"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-words"/></svg>Study</a>
     {% endif %}
     <nav class="seg" aria-label="Filter words">

@@ -1120,6 +1120,9 @@ def vocabulary(request: Request):
             params,
         ).fetchall()
         counts = dict(con.execute("SELECT learned, COUNT(*) FROM vocabulary GROUP BY learned").fetchall())
+        studiable = con.execute(
+            "SELECT COUNT(*) FROM vocabulary WHERE learned=0 AND (definition IS NULL OR definition <> '')"
+        ).fetchone()[0]
     return templates.TemplateResponse(
         request,
         "vocabulary.html",
@@ -1130,6 +1133,7 @@ def vocabulary(request: Request):
             "pending": counts.get(0, 0),
             "learned": counts.get(1, 0),
             "total": sum(counts.values()),
+            "studiable": studiable,
         },
     )
 
@@ -1143,7 +1147,10 @@ def vocabulary_study(request: Request):
     with db() as con:
         queue = [
             r[0]
-            for r in con.execute("SELECT word FROM vocabulary WHERE learned=0 ORDER BY create_time DESC, word")
+            for r in con.execute(
+                "SELECT word FROM vocabulary WHERE learned=0 AND (definition IS NULL OR definition <> '')"
+                " ORDER BY create_time DESC, word"
+            )
         ]
         entry = con.execute("SELECT * FROM vocabulary WHERE word=?", (word,)).fetchone() if word else None
         if not entry and queue:
@@ -1153,6 +1160,7 @@ def vocabulary_study(request: Request):
             if definition is not None:
                 con.execute("UPDATE vocabulary SET definition=? WHERE word=?", (definition, entry["word"]))
                 entry = con.execute("SELECT * FROM vocabulary WHERE word=?", (entry["word"],)).fetchone()
+        skipped = con.execute("SELECT COUNT(*) FROM vocabulary WHERE learned=0 AND definition=''").fetchone()[0]
     pos = queue.index(entry["word"]) + 1 if entry and entry["word"] in queue else 0
     front = "definition" if side == "definition" and entry and entry["definition"] else "word"
     return templates.TemplateResponse(
@@ -1167,6 +1175,7 @@ def vocabulary_study(request: Request):
             "total": len(queue),
             "prev_word": queue[pos - 2] if pos > 1 else "",
             "next_word": queue[pos] if 0 < pos < len(queue) else (queue[0] if queue and not pos else ""),
+            "skipped": skipped,
         },
     )
 
