@@ -51,6 +51,6 @@ jobs:
           prev=$(git describe --tags --abbrev=0 --match 'v*' "$GITHUB_REF_NAME^" 2>/dev/null || true)
           gh release create "$GITHUB_REF_NAME" --generate-notes \
             ${prev:+--notes-start-tag "$prev"} \
-            --title "athenaeum ${GITHUB_REF_NAME#v}"
+            --title "athenaeum v${GITHUB_REF_NAME#v}"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
