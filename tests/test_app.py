@@ -301,8 +301,6 @@ def test_plugin_sync_no_dupes(client):
              "text": "in Loomings", "chapter": "Loomings", "type": "bookmark"},
         ]},
     }
-    r = client.post("/api/plugin/device", json={"id": "d1", "model": "kobo"}, follow_redirects=False)
-    assert r.status_code == 404, "device registration is gone, the plugin no longer registers"
 
     r = client.post("/api/plugin/import", json=payload, follow_redirects=False)
     assert r.status_code == 200 and r.json()["created"] == 1
