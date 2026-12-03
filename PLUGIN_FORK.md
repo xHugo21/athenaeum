@@ -1,6 +1,7 @@
 # Forking koinsight.koplugin
 
-Status: proposal. Nothing here is implemented on the device yet.
+Status: phase 1 landed. The renamed baseline is vendored at `athenaeum.koplugin/` and
+installs alongside upstream. Changes 1–3 are not implemented yet.
 
 Upstream: <https://github.com/Ko-Insight/KoInsight/tree/master/plugins/koinsight.koplugin> (MIT).
 Deployed version: `0.3.0` (`const.lua`), which is also the server's minimum.
@@ -20,6 +21,26 @@ personal server:
 
 The fork stays small on purpose: a handful of lines in four files. Everything else keeps
 tracking upstream.
+
+## The fork is renamed so both plugins fit on one device
+
+Testing happens on the real reader, which keeps upstream `koinsight.koplugin` installed
+next to ours. That forces a rename deeper than the folder name, because all of these
+collide otherwise:
+
+- `require("upload")` and friends — Lua caches modules in `package.loaded` by bare name
+  for the whole process, so the second plugin to load gets the first one's tables.
+- `settings/koinsight.lua` and its `"koinsight"` key — one file, two writers.
+- `menu_items.koinsight`, the `koinsight_sync` dispatcher action, the menu order entry.
+
+Upstream's helper functions are globals too (`get_headers`, `send_statistics_data`,
+`response_not_valid`, …), so the plugin loaded last silently replaces the other's copies
+— the Change 2 edit to `get_headers` would have been overwritten and looked like a no-op.
+They are `local` in the fork. The full mapping is in `athenaeum.koplugin/README.md`.
+
+The rename is a one-time structural change; the diff discipline below still applies to
+behavioural edits, which stay a handful of lines. File names in the change descriptions
+are the fork's names.
 
 ## Why `type` cannot be inferred from content
 
@@ -52,7 +73,8 @@ with the chapter title as its quote. That is why `app/main.py` keeps two rules:
 
 ## Change 1 — send `type` with every annotation
 
-File: `annotation_reader.lua`, function `cleanAnnotations`. Add one field:
+File: `athenaeum.koplugin/athenaeum_annotation_reader.lua`, function `cleanAnnotations`.
+Add one field:
 
 ```lua
 local cleaned_annotation = {
@@ -86,10 +108,11 @@ with a note must stay `bookmark` too.
 
 ## Change 2 — authenticate the plugin API
 
-Plugin files: `upload.lua` (`get_headers`, line ~17), `settings.lua` (new setting).
+Plugin files: `athenaeum_upload.lua` (`get_headers`) and `athenaeum_settings.lua` (new
+setting, surfaced in `editServerSettings`).
 
 ```lua
-function get_headers(body)
+local function get_headers(body)
   local headers = {
     ["Content-Type"] = "application/json",
     ["Content-Length"] = tostring(#body),
@@ -106,17 +129,25 @@ Add a token field to the config dialog next to the server URL, and store it with
 `G_reader_settings:saveSetting("koinsight_token", token)`.
 
 Server: require the token on `/api/plugin/*` when `ATHENAEUM_PASSWORD` is set, keep
-`/login` and `/static/*` public, and expose the token in the UI so it can be copied or
-rotated. The token is a bearer secret stored in KOReader's settings; plain HTTP over a
-home LAN is the current transport.
+`/login` and `/static/*` public. The token is HMAC-SHA256 over a fixed label keyed by
+`ATHENAEUM_PASSWORD`, so it needs no storage, no migration and no settings page; changing
+the password rotates it and forces a device reconfigure. Print it inside the container:
+
+```sh
+python -c "import hashlib,hmac,os;print(hmac.new(os.environ['ATHENAEUM_PASSWORD'].encode(),b'plugin',hashlib.sha256).hexdigest())"
+```
+
+The token is a bearer secret stored in KOReader's settings; plain HTTP over a home LAN is
+the current transport.
 
 **Rollout order matters:** install the fork and configure the token *before* enforcing it
 server-side. Enforcing first breaks every sync from a 0.3.x device.
 
 ## Change 3 — version and payload validation
 
-- Bump `const.VERSION` to `0.4.0`. The server's floor stays `>=0.3.0`; raise it only after
-  every device has the fork.
+- Bump `VERSION` in `athenaeum.koplugin/athenaeum_const.lua` to `0.4.0`. The server's floor
+  stays `>=0.3.0`; raise it only after every device has the fork. Until then the version
+  field is the only way to tell a fork payload from an upstream one server side.
 - Keep the plugin version in the payload. Optionally add an integer `schema = 2` so a
   future payload change does not need a new plugin version.
 - Server: parse the version with a regex or `try/except` and return 400; validate the body
@@ -157,12 +188,17 @@ Watch upstream for changes to:
 - `settings.lua` — the config dialog.
 - `const.lua` — the version.
 
+Any new upstream module needs the `athenaeum_` prefix and a matching `require`, or the two
+plugins will share it through `package.loaded`.
+
 Keep the diff under ~30 lines and record the upstream commit SHA the fork is based on in
 its own README. If upstream ever sends `type` itself, drop Change 1 and keep the rest.
 
 ## Rollout checklist
 
-1. Build a zip of `koinsight.koplugin/` and copy it into `koreader/plugins/`.
+1. Copy `athenaeum.koplugin/` into `koreader/plugins/`, leaving upstream in place, and
+   point it at a scratch instance (`ATHENAEUM_DB=test.db`) rather than the production
+   database.
 2. Sync and check `type` counts as above.
 3. Configure the token on the device and sync again.
 4. Enable token enforcement on the server.
