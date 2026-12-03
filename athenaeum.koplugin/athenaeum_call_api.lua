@@ -62,14 +62,19 @@ return function(method, url, headers, body, filepath, quiet)
       return false, "invalid_response"
     end
   else
+    local ok, response = pcall(JSON.decode, table.concat(sink))
+
+    if not (ok and type(response) == "table") then
+      response = nil
+    end
+
     if not quiet then
-      logger.err("[Athenaeum] callApi: HTTP error", status or code, resp_headers, result)
       UIManager:show(InfoMessage:new({
-        text = _("Server error" .. (result and ": " .. result["error"] or "")),
+        text = _("Server error" .. (response and response["error"] and ": " .. response["error"] or "")),
       }))
     end
 
-    logger.err("[Athenaeum] callApi: HTTP error", status or code, resp_headers)
+    logger.err("[Athenaeum] callApi: HTTP error", status or code, resp_headers, response)
     return false, "http_error", code
   end
 end
