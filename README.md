@@ -24,6 +24,7 @@
 - **Pace & time left** — reading speed in pages per hour, estimated time left in the current book and a projected finish date based on your last two weeks.
 - **KOReader import** — sync books, sessions, highlights, notes and bookmarks over Wi-Fi with koinsight.koplugin, or upload the device's SQLite file.
 - **Annotations** — highlights, notes and bookmarks per book, imported from KOReader or added by hand, editable and deletable, exportable as Markdown.
+- **Vocabulary** — the words saved in KOReader's vocabulary builder, with the sentence they came from and the book they belong to. Study them as cards until they are marked learned; definitions are fetched on demand and kept with the word.
 - **Share story** — turn a book's cover, rating and a highlight you pick into a 1080×1920 image, shared from the phone or downloaded as a file. Rendered in the browser, nothing leaves the server.
 - **Statistics** — totals, current and best streak, best and longest day, 12-month reading, average time per weekday, time-of-day profile and top books, all time or any single year.
 - **Calendar** — per-day reading time and pages, broken down by book.
@@ -78,6 +79,8 @@ Syncs books, reading stats, highlights, notes and bookmarks straight from the de
 1. Grab `athenaeum.koplugin.zip` from the latest [`plugin-v*` release](https://github.com/xHugo21/athenaeum/releases) (or copy the `athenaeum.koplugin/` folder from this repo) and unpack it into `koreader/plugins/`.
 2. Restart KOReader, then **Tools → Athenaeum → Set server URL and API key** and enter your athenaeum URL plus the key, if the server sets `ATHENAEUM_PLUGIN_TOKEN`.
 3. **Tools → Athenaeum → Synchronize data**.
+
+Words saved in KOReader's **Tools → Vocabulary builder** travel with the same sync: hold a word → **Add to vocabulary builder**, and it shows up under **Words** with the sentence around it, provided the builder's *context* setting is on. Words marked learned in athenaeum stay learned across syncs.
 
 The two plugin endpoints stay open when `ATHENAEUM_PLUGIN_TOKEN` is unset, so an instance reachable from the internet is writable by anyone. Set it, and serve over HTTPS: the key travels in a header and the payload in the body.
 
