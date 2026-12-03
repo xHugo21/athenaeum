@@ -69,10 +69,12 @@ services:
       - GOOGLE_BOOKS_API_KEY=
 ```
 
-## KOReader plugin sync
-
-Supports [koinsight.koplugin](https://github.com/Ko-Insight/KoInsight/tree/master/plugins/koinsight.koplugin) (kudos to KoInsight).
+## KOReader plugin
 
 Syncs books, reading stats, highlights, notes and bookmarks straight from the device over Wi-Fi.
 
-Install on your e-reader and point it to your athenaeum URL
+1. Grab `athenaeum.koplugin.zip` from the latest [`plugin-v*` release](https://github.com/xHugo21/athenaeum/releases) (or copy the `athenaeum.koplugin/` folder from this repo) and unpack it into `koreader/plugins/`.
+2. Restart KOReader, then **Tools → Athenaeum → Set server URL** and enter your athenaeum URL.
+3. **Tools → Athenaeum → Synchronize data**.
+
+KOReader plugin built on top of deprecated [koinsight.koplugin](https://github.com/Ko-Insight/KoInsight/tree/master/plugins/koinsight.koplugin)
