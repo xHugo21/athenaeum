@@ -1118,6 +1118,28 @@ def test_plugin_annotation_types_follow_position(client):
     }, "KOReader classifies by drawer/colour; bookmark text is the chapter label"
 
 
+def test_fork_supplied_type_wins_over_position_inference(client):
+    md5 = "f" * 32
+    payload = {
+        "version": "0.4.0",
+        "books": [{"title": "Fork Book", "authors": "A", "pages": 100, "md5": md5}],
+        "stats": [],
+        "annotations": {md5: [
+            {"datetime": "2024-02-01T09:00:00", "page": 1, "text": "in Loomings", "type": "bookmark"},
+            {"datetime": "2024-02-02T09:00:00", "page": 2, "text": "in Loomings", "note": "bookmark note", "type": "bookmark"},
+            {"datetime": "2024-02-03T09:00:00", "page": 3, "drawer": "lighten", "note": "no text", "type": "note"},
+        ]},
+    }
+    client.post("/api/plugin/import", json=payload)
+    client.post("/api/plugin/import", json=payload)
+
+    with sqlite3.connect("athenaeum.db") as c:
+        rows = c.execute("SELECT page_ref, type FROM annotations ORDER BY page_ref").fetchall()
+    assert rows == [("1", "bookmark"), ("2", "bookmark"), ("3", "note")], (
+        "the fork's type beats the server's guess, and a re-sync updates the row instead of adding one"
+    )
+
+
 def test_manual_annotation_types_follow_content(client):
     client.post("/books", data={"title": "Manual"}, follow_redirects=False)
     cases = [

@@ -1,10 +1,11 @@
 # Forking koinsight.koplugin
 
-Status: phase 1 landed. The renamed baseline is vendored at `athenaeum.koplugin/` and
-installs alongside upstream. Changes 1–3 are not implemented yet.
+Status: phase 1 landed, and Change 1 is in the fork. The renamed baseline is vendored at
+`athenaeum.koplugin/` and installs alongside upstream. Changes 2–3 are not implemented yet.
 
 Upstream: <https://github.com/Ko-Insight/KoInsight/tree/master/plugins/koinsight.koplugin> (MIT).
-Deployed version: `0.3.0` (`const.lua`), which is also the server's minimum.
+Fork version: `0.3.1` (`const.lua`), the first release the in-app updater can find. The
+server's floor is still `0.3.0`.
 
 ## Why fork
 

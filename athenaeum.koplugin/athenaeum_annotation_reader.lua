@@ -150,6 +150,7 @@ function AthenaeumAnnotationReader.cleanAnnotations(annotations, total_pages)
       color = annotation.color,
       text = annotation.text,
       note = annotation.note,
+      type = annotation.drawer and (annotation.note and "note" or "highlight") or "bookmark",
       chapter = annotation.chapter,
       pageno = annotation.pageno,
       page = annotation.page,

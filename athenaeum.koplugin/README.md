@@ -7,8 +7,12 @@ alongside upstream on the same device.
 - Upstream commit: `dda224061deb697741e0bd41750d444fb1ceaa9f`
 - Upstream version at fork point: `0.3.0`
 
-No behaviour has changed yet. This is upstream 0.3.0 with the rename applied, and it is
-the baseline the changes in `../PLUGIN_FORK.md` get layered onto.
+Upstream 0.3.0 with the rename applied, plus Change 1 of `../PLUGIN_FORK.md`: every
+annotation now carries its `type`, so the server stops guessing it. There is no server-side
+counterpart — `insert_annotation` already prefers a payload `type` and keeps its positional
+guess as the fallback for 0.3.x clients. `VERSION` is `0.3.1`, the in-app updater's first
+findable release, so until Change 3 pushes it to `0.4.0` the `type` field itself is the only
+way to tell a fork payload from an upstream one server side.
 
 ## Install
 
