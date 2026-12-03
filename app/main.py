@@ -40,6 +40,7 @@ def drop_cover(book_id: int):
 
 
 PASSWORD = os.environ.get("ATHENAEUM_PASSWORD")
+PLUGIN_TOKEN = os.environ.get("ATHENAEUM_PLUGIN_TOKEN")
 SESSION_COOKIE = "athenaeum_session"
 DATE_FMT = "%-d %b %Y"
 STATIC_DIR = os.path.join(os.path.dirname(__file__), "static")
@@ -258,7 +259,11 @@ def check_token(token: str) -> bool:
 @app.middleware("http")
 async def auth(request: Request, call_next):
     path = request.url.path
-    if PASSWORD and path not in ("/login", "/api/plugin/device", "/api/plugin/import") and not path.startswith("/static/"):
+    if path.startswith("/api/plugin/"):
+        sent = request.headers.get("X-API-Key", "")
+        if PLUGIN_TOKEN and not hmac.compare_digest(sent.encode(), PLUGIN_TOKEN.encode()):
+            return JSONResponse({"error": "Invalid plugin token"}, status_code=401)
+    elif PASSWORD and path != "/login" and not path.startswith("/static/"):
         token = request.cookies.get(SESSION_COOKIE, "")
         if not check_token(token):
             return RedirectResponse("/login", 303)

@@ -347,6 +347,34 @@ def test_plugin_sync_no_dupes(client):
     assert "Time of day" in r.text
 
 
+def test_plugin_endpoints_require_the_shared_token(client, monkeypatch):
+    payload = {"version": "0.3.3", "books": [{"title": "Ulysses", "md5": "e" * 32}], "stats": [], "annotations": {}}
+
+    assert client.post("/api/plugin/import", json=payload).status_code == 200, "no token configured stays open"
+
+    monkeypatch.setattr(main, "PLUGIN_TOKEN", "k3y")
+    r = client.post("/api/plugin/import", json=payload)
+    assert r.status_code == 401 and r.json()["error"] == "Invalid plugin token"
+    assert client.post("/api/plugin/device", json={"id": "d1"}).status_code == 401
+    assert client.post("/api/plugin/import", json=payload, headers={"X-API-Key": "nope"}).status_code == 401
+    assert client.post("/api/plugin/import", json=payload, headers={b"X-API-Key": b"caf\xe9"}).status_code == 401
+
+    assert client.post("/api/plugin/import", json=payload, headers={"X-API-Key": "k3y"}).status_code == 200
+    assert client.post("/api/plugin/device", json={"id": "d1"}, headers={"X-API-Key": "k3y"}).status_code == 200
+    with sqlite3.connect("athenaeum.db") as c:
+        assert c.execute("SELECT COUNT(*) FROM books WHERE md5=?", ("e" * 32,)).fetchone()[0] == 1
+
+
+def test_plugin_token_works_alongside_the_password_gate(client, monkeypatch):
+    monkeypatch.setattr(main, "PASSWORD", "secret")
+    monkeypatch.setattr(main, "PLUGIN_TOKEN", "k3y")
+    payload = {"version": "0.3.3", "books": []}
+
+    assert client.post("/api/plugin/import", json=payload).status_code == 401
+    assert client.get("/", follow_redirects=False).status_code == 303
+    assert client.post("/api/plugin/import", json=payload, headers={"X-API-Key": "k3y"}).status_code == 200
+
+
 def test_stats_streaks(client):
 
     base = date.today()
