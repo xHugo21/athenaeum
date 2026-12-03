@@ -51,9 +51,8 @@
 </svg>
 
 <header class="topbar">
-  <a class="logo" href="/" aria-label="Library"><img src="/static/logo.svg?v=1" alt="" width="24" height="24"></a>
-  <a class="wordmark" href="/">athenaeum<b>.</b></a>
   {% set path = request.url.path %}
+  <a class="wordmark" href="/" {% if path == '/' or path.startswith('/books/') %}aria-current="page"{% endif %}>athenaeum<b>.</b></a>
   <nav class="topnav" aria-label="Sections">
     <a class="nav-library" href="/" {% if path == '/' or path.startswith('/books/') %}aria-current="page"{% endif %}>Library</a>
     <a href="/stats" {% if path.startswith('/stats') or path.startswith('/calendar') %}aria-current="page"{% endif %}>Stats</a>
