@@ -10,6 +10,7 @@ import tempfile
 import time
 from contextlib import asynccontextmanager, contextmanager
 from datetime import date, timedelta
+from urllib.parse import quote
 
 import httpx
 from PIL import Image
@@ -170,6 +171,16 @@ CREATE TABLE IF NOT EXISTS book_labels (
     book_id INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,
     label_id INTEGER NOT NULL REFERENCES labels(id) ON DELETE CASCADE,
     PRIMARY KEY (book_id, label_id)
+);
+CREATE TABLE IF NOT EXISTS vocabulary (
+    word TEXT PRIMARY KEY,
+    book_id INTEGER REFERENCES books(id) ON DELETE SET NULL,
+    book_title TEXT,
+    create_time INTEGER,
+    prev_context TEXT,
+    next_context TEXT,
+    learned INTEGER NOT NULL DEFAULT 0,
+    definition TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_books_md5 ON books(md5);
 CREATE INDEX IF NOT EXISTS idx_book_days_day ON book_days(day);
@@ -1088,6 +1099,82 @@ def delete_tbr(book_id: int):
     return RedirectResponse("/tbr", 303)
 
 
+@app.get("/vocabulary")
+def vocabulary(request: Request):
+    show = request.query_params.get("show", "pending")
+    if show not in ("pending", "learned", "all"):
+        show = "pending"
+    q = request.query_params.get("q", "").strip()[:100]
+    where, params = [], []
+    if show != "all":
+        where.append("learned=?")
+        params.append(1 if show == "learned" else 0)
+    if q:
+        where.append("(word LIKE ? OR book_title LIKE ?)")
+        params += [f"%{q}%", f"%{q}%"]
+    with db() as con:
+        rows = con.execute(
+            "SELECT * FROM vocabulary"
+            + (" WHERE " + " AND ".join(where) if where else "")
+            + " ORDER BY learned, create_time DESC, word",
+            params,
+        ).fetchall()
+        counts = dict(con.execute("SELECT learned, COUNT(*) FROM vocabulary GROUP BY learned").fetchall())
+    return templates.TemplateResponse(
+        request,
+        "vocabulary.html",
+        {
+            "words": rows,
+            "show": show,
+            "q": q,
+            "pending": counts.get(0, 0),
+            "learned": counts.get(1, 0),
+            "total": sum(counts.values()),
+        },
+    )
+
+
+@app.get("/vocabulary/study")
+def vocabulary_study(request: Request):
+    word = request.query_params.get("word", "")
+    skip = request.query_params.get("skip", "")
+    side = request.query_params.get("side", "word")
+    if side not in ("word", "definition"):
+        side = "word"
+    with db() as con:
+        entry = con.execute("SELECT * FROM vocabulary WHERE word=?", (word,)).fetchone() if word else None
+        if not entry:
+            entry = con.execute(
+                "SELECT * FROM vocabulary WHERE learned=0 ORDER BY (word=?), RANDOM() LIMIT 1", (skip,)
+            ).fetchone()
+        if side == "definition" and entry and entry["definition"] is None:
+            definition = fetch_definition(entry["word"])
+            if definition is not None:
+                con.execute("UPDATE vocabulary SET definition=? WHERE word=?", (definition, entry["word"]))
+                entry = con.execute("SELECT * FROM vocabulary WHERE word=?", (entry["word"],)).fetchone()
+        pending = con.execute("SELECT COUNT(*) FROM vocabulary WHERE learned=0").fetchone()[0]
+    front = "definition" if side == "definition" and entry and entry["definition"] else "word"
+    return templates.TemplateResponse(
+        request, "vocabulary_study.html", {"v": entry, "pending": pending, "side": side, "front": front}
+    )
+
+
+@app.post("/vocabulary/learn")
+def vocabulary_learn(word: str = Form(...), learned: int = Form(1), next: str = Form("/vocabulary")):
+    with db() as con:
+        con.execute("UPDATE vocabulary SET learned=? WHERE word=?", (1 if learned else 0, word))
+    return RedirectResponse(safe_next(next), 303)
+
+
+@app.post("/vocabulary/define")
+def vocabulary_define(word: str = Form(...), next: str = Form("/vocabulary")):
+    definition = fetch_definition(word)
+    if definition is not None:
+        with db() as con:
+            con.execute("UPDATE vocabulary SET definition=? WHERE word=?", (definition, word))
+    return RedirectResponse(safe_next(next), 303)
+
+
 @app.get("/db/download")
 def download_db():
     with tempfile.NamedTemporaryFile(suffix=".db") as tmp:
@@ -1196,6 +1283,18 @@ async def plugin_import(request: Request):
                 )
             for a in anns.get(md5, []):
                 insert_annotation(con, bid, a)
+        vocab = body.get("vocab") or []
+        if vocab:
+            by_title = {norm(r["title"]): r["id"] for r in con.execute("SELECT id, title FROM books")}
+            for v in vocab:
+                word = " ".join((v.get("word") or "").split())
+                title = " ".join((v.get("title") or "").split()) or None
+                if word:
+                    con.execute(
+                        "INSERT OR IGNORE INTO vocabulary (word, book_id, book_title, create_time, prev_context, next_context) "
+                        "VALUES (?,?,?,?,?,?)",
+                        (word, by_title.get(norm(title or "")), title, v.get("create_time"), v.get("prev_context"), v.get("next_context")),
+                    )
         rebuild_aggregates(con)
     return {"message": "Upload successful", "created": created}
 
@@ -1501,6 +1600,29 @@ async def upload_cover(book_id: int, cover: UploadFile):
     with db() as con:
         con.execute("UPDATE books SET cover_custom=1, cover_failed=0, spine_bg=?, spine_fg=? WHERE id=?", (bg, fg, book_id))
     return RedirectResponse(f"/books/{book_id}", 303)
+
+
+def fetch_definition(word: str) -> str | None:
+    # None means "try again later", "" means the dictionary has nothing for this word.
+    try:
+        r = httpx.get(f"https://api.dictionaryapi.dev/api/v2/entries/en/{quote(word)}", timeout=10)
+    except httpx.HTTPError:
+        return None
+    if r.status_code == 404:
+        return ""
+    if r.status_code != 200:
+        return None
+    try:
+        entries = r.json()
+    except ValueError:
+        return ""
+    lines = []
+    for entry in entries if isinstance(entries, list) else []:
+        for meaning in entry.get("meanings") or []:
+            for d in (meaning.get("definitions") or [])[:1]:
+                if d.get("definition"):
+                    lines.append(f"{meaning.get('partOfSpeech') or ''}: {d['definition']}".lstrip(": "))
+    return "\n".join(lines[:3])
 
 
 def fetch_metadata(isbn: str) -> dict:
