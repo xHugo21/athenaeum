@@ -1,0 +1,24 @@
+name: plugin
+
+on:
+  push:
+    tags: ["plugin-v*"]
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the plugin version matches the tag
+        run: grep -q "VERSION = \"${GITHUB_REF_NAME#plugin-v}\"" athenaeum.koplugin/athenaeum_const.lua
+      - name: Package the plugin
+        run: zip -r athenaeum.koplugin.zip athenaeum.koplugin
+      - name: Create the release
+        run: >
+          gh release create "$GITHUB_REF_NAME" athenaeum.koplugin.zip
+          --title "Athenaeum plugin ${GITHUB_REF_NAME#plugin-v}"
+          --generate-notes --latest=false
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
