@@ -50,3 +50,19 @@ Re-apply the rename table above to the new upstream file, do not merge blindly. 
 new modules: any new file needs the `athenaeum_` prefix and a matching `require`, or the
 two plugins will share it through `package.loaded`.
 
+## Updating the device over the air
+
+Tools → Athenaeum → *Check for updates* picks the newest `plugin-v*` release of the GitHub
+repo and installs it by renaming this folder to `athenaeum.koplugin.bak` and moving the
+unpacked one into place (rolled back if the new folder has no `main.lua`). The swap is a
+rename, never a merge, so a module the new version dropped cannot survive. Nothing is
+fetched at startup; the check only runs when the menu item is tapped, and `init()` only
+sweeps leftovers (`athenaeum_update.zip`, the staging folder, a stale `.bak`).
+It unpacks with the device's `unzip`, so that binary has to exist on PATH — Kobo and Kindle
+ship one, Android does not.
+
+Releases are built by `.github/workflows/plugin.yml` on `plugin-v*` tags. The prefix keeps
+them apart from the server app's tags, which stay free for `v*`, and it is what the plugin
+looks for: an app release is ignored, as are drafts and pre-releases. The workflow fails if
+the tag does not match `VERSION` in `athenaeum_const.lua` — bump it before tagging, or the
+device will compare against a version that never looks newer.

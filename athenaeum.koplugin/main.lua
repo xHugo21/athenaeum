@@ -83,7 +83,16 @@ function athenaeum:addToMainMenu(menu_items)
         end,
       },
 
-      -- 6) About Athenaeum
+      -- 6) Check for plugin updates
+      {
+        text = _("Check for updates"),
+        keep_menu_open = true,
+        callback = function()
+          require("athenaeum_update").checkForUpdates()
+        end,
+      },
+
+      -- 7) About Athenaeum
       {
         text = _("About Athenaeum"),
         keep_menu_open = true,
