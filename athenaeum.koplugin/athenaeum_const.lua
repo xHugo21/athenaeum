@@ -1,5 +1,5 @@
 local const = {}
 
-const.VERSION = "0.3.4"
+const.VERSION = "0.4.0"
 
 return const

@@ -4,6 +4,7 @@ local InfoMessage = require("ui/widget/infomessage")
 local JSON = require("json")
 local AthenaeumDbReader = require("athenaeum_db_reader")
 local AthenaeumAnnotationReader = require("athenaeum_annotation_reader")
+local AthenaeumVocabReader = require("athenaeum_vocab_reader")
 local AthenaeumSettings = require("athenaeum_settings")
 local logger = require("logger")
 local UIManager = require("ui/uimanager")
@@ -56,6 +57,7 @@ local function send_statistics_data(server_url, silent)
     stats = AthenaeumDbReader.progressData(),
     books = AthenaeumDbReader.bookData(),
     annotations = annotations,
+    vocab = AthenaeumVocabReader.vocabularyData(),
     version = const.VERSION,
   }
 
