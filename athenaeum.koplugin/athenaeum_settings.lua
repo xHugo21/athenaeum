@@ -17,6 +17,7 @@ AthenaeumSettings.__index = AthenaeumSettings
 local SETTING_KEY = "athenaeum"
 local DEFAULTS = {
   server_url = "",
+  api_key = "",
   sync_on_suspend = true,
   aggressive_suspend_sync = false,
   suspend_connect_timeout_s = 10, -- clamped to [3, 60]
@@ -101,6 +102,13 @@ end
 function AthenaeumSettings:setServerURL(url)
   url = tostring(url or ""):gsub("/*$", "")
   self:update({ server_url = url })
+end
+
+function AthenaeumSettings:getAPIKey()
+  return self.data.api_key or DEFAULTS.api_key
+end
+function AthenaeumSettings:setAPIKey(key)
+  self:update({ api_key = tostring(key or ""):match("^%s*(.-)%s*$") })
 end
 
 function AthenaeumSettings:getSyncOnSuspendEnabled()
@@ -197,6 +205,11 @@ function AthenaeumSettings:editServerSettings()
         description = _("Server URL:"),
         hint = _("http://example.com:port"),
       },
+      {
+        text = self.data.api_key,
+        description = _("API key:"),
+        hint = _("blank if the server has none"),
+      },
     },
     buttons = {
       {
@@ -211,7 +224,7 @@ function AthenaeumSettings:editServerSettings()
           text = _("Info"),
           callback = function()
             UIManager:show(InfoMessage:new({
-              text = _("Enter the location of your Athenaeum server"),
+              text = _("Enter the location of your Athenaeum server. The API key is the ATHENAEUM_PLUGIN_TOKEN set on the server, leave it blank if the server has none."),
             }))
           end,
         },
@@ -236,6 +249,7 @@ function AthenaeumSettings:editServerSettings()
             end
 
             self:setServerURL(server_url)
+            self:setAPIKey(myfields[2])
             UIManager:close(self.settings_dialog)
             UIManager:show(InfoMessage:new({
                 text = _("Athenaeum settings saved."),

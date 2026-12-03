@@ -4,6 +4,7 @@ local InfoMessage = require("ui/widget/infomessage")
 local JSON = require("json")
 local AthenaeumDbReader = require("athenaeum_db_reader")
 local AthenaeumAnnotationReader = require("athenaeum_annotation_reader")
+local AthenaeumSettings = require("athenaeum_settings")
 local logger = require("logger")
 local UIManager = require("ui/uimanager")
 local const = require("athenaeum_const")
@@ -19,6 +20,10 @@ local function get_headers(body)
     ["Content-Type"] = "application/json",
     ["Content-Length"] = tostring(#body),
   }
+  local api_key = AthenaeumSettings:new():getAPIKey()
+  if api_key ~= "" then
+    headers["X-API-Key"] = api_key
+  end
   return headers
 end
 
