@@ -1612,3 +1612,43 @@ def test_meaning_first_looks_the_definition_up(client, monkeypatch):
     assert "a formal feud" in front, "meaning-first fetches the missing definition so the card has a front"
     with sqlite3.connect("athenaeum.db") as c:
         assert c.execute("SELECT definition FROM vocabulary WHERE word='kanly'").fetchone()[0] == "noun: a formal feud"
+
+
+def test_study_card_navigates_without_flipping_or_marking(client):
+    client.post("/api/plugin/import", json=vocab_payload(vocab=[
+        {"word": "prescience", "create_time": 3},
+        {"word": "kanly", "create_time": 2},
+        {"word": "anathema", "create_time": 1},
+    ]))
+    html = client.get("/vocabulary/study").text
+    assert 'href="/vocabulary/study?side=word&amp;word=kanly" rel="next"' in html
+    assert 'disabled aria-label="Previous card"' in html, "the first card has nothing before it"
+    assert "1 of 3" in html
+
+    html = client.get("/vocabulary/study?word=kanly").text
+    assert 'href="/vocabulary/study?side=word&amp;word=prescience" rel="prev"' in html
+    assert 'href="/vocabulary/study?side=word&amp;word=anathema" rel="next"' in html
+    assert "2 of 3" in html
+
+    html = client.get("/vocabulary/study?word=anathema").text
+    assert 'disabled aria-label="Next card"' in html, "the last card has nothing after it"
+
+
+def test_study_card_drops_the_book_and_the_extra_buttons(client):
+    client.post("/api/plugin/import", json=vocab_payload())
+    html = client.get("/vocabulary/study").text
+    assert "Dune" not in html and "/books/1" not in html, "study hides where the word came from"
+    assert "Not yet" not in html and "Flip back" not in html
+    assert "Look up definition" not in html, "the definition loads on flip, no reload"
+
+
+def test_definition_lookup_answers_json_for_the_card(client, monkeypatch):
+    client.post("/api/plugin/import", json=vocab_payload(vocab=[{"word": "anathema", "create_time": 1}]))
+    monkeypatch.setattr(
+        main.httpx, "get",
+        lambda *a, **k: FakeResp(
+            [{"meanings": [{"partOfSpeech": "noun", "definitions": [{"definition": "a thing detested"}]}]}]
+        ),
+    )
+    r = client.post("/vocabulary/define", data={"word": "anathema"}, headers={"Accept": "application/json"})
+    assert r.status_code == 200 and r.json() == {"definition": "noun: a thing detested"}
