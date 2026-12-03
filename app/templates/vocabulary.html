@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Vocabulary · athenaeum{% endblock %}
+{% block content %}
+<style>
+  .vocab-list { border-top: 1px solid var(--line); margin-top: 20px; }
+  .vocab-item { padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .vocab-item .w { font-size: 15px; font-weight: 600; letter-spacing: -.012em; }
+  .vocab-item .ctx { margin-top: 3px; font-size: 13px; color: var(--text-2); }
+  .vocab-item .ctx b { color: var(--text); font-weight: 600; }
+  .vocab-item .def { margin-top: 5px; font-size: 13px; color: var(--text-2); white-space: pre-line; }
+  .vocab-item .meta { margin-top: 5px; font-size: 12px; color: var(--muted); }
+  .vocab-item .meta a { color: var(--muted); }
+  .vocab-item .meta a:hover { color: var(--text); }
+  .vocab-item.done .w { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 1px; }
+  .seg .num { margin-left: 4px; color: var(--muted); font-size: 11px; }
+</style>
+
+<div class="page-head">
+  <div class="title">
+    <h1>Vocabulary</h1>
+    <span class="count num">{{ total }} words · {{ pending }} to learn</span>
+  </div>
+  <div class="actions">
+    {% if pending %}
+    <a class="btn btn-primary" href="/vocabulary/study"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-words"/></svg>Study</a>
+    {% endif %}
+    <nav class="seg" aria-label="Filter words">
+      <a href="/vocabulary?show=pending{% if q %}&amp;q={{ q | urlencode }}{% endif %}" {% if show == 'pending' %}aria-current="page"{% endif %}>To learn<span class="num">{{ pending }}</span></a>
+      <a href="/vocabulary?show=learned{% if q %}&amp;q={{ q | urlencode }}{% endif %}" {% if show == 'learned' %}aria-current="page"{% endif %}>Learned<span class="num">{{ learned }}</span></a>
+      <a href="/vocabulary?show=all{% if q %}&amp;q={{ q | urlencode }}{% endif %}" {% if show == 'all' %}aria-current="page"{% endif %}>All<span class="num">{{ total }}</span></a>
+    </nav>
+    <form class="search" method="get" action="/vocabulary" role="search">
+      <svg class="icon icon-sm" aria-hidden="true"><use href="#i-search"/></svg>
+      <input type="search" name="q" value="{{ q }}" placeholder="Search words or books" aria-label="Search words or books" autocomplete="off">
+      <input type="hidden" name="show" value="{{ show }}">
+    </form>
+  </div>
+</div>
+
+{% if words %}
+<div class="vocab-list">
+  {% for v in words %}
+  <div class="vocab-item{% if v['learned'] %} done{% endif %}">
+    <div class="w">{{ v['word'] }}</div>
+    {% if v['prev_context'] or v['next_context'] %}
+    <div class="ctx">{{ v['prev_context'] or '' }}<b>{{ v['word'] }}</b>{{ v['next_context'] or '' }}</div>
+    {% endif %}
+    {% if v['definition'] %}<div class="def">{{ v['definition'] }}</div>{% endif %}
+    <div class="meta">
+      {% if v['book_id'] %}<a href="/books/{{ v['book_id'] }}">{{ v['book_title'] }}</a>{% elif v['book_title'] %}{{ v['book_title'] }}{% endif %}
+      {% if v['book_title'] and v['create_time'] %} · {% endif %}
+      {% if v['create_time'] %}<span class="num">{{ v['create_time'] | ts_date }}</span>{% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% elif q %}
+<div class="empty" style="margin-top:20px">No words match “{{ q }}”.</div>
+{% else %}
+<div class="empty" style="margin-top:20px">
+  No words yet. In KOReader, tap and hold a word, then <b>Add to vocabulary builder</b>, and sync — the words land here.
+  {% if not pending and not learned %}Turn on the vocabulary builder plugin in KOReader first: it lives in Tools → Vocabulary builder.{% endif %}
+</div>
+{% endif %}
+{% endblock %}
