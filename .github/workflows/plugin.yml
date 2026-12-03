@@ -22,7 +22,7 @@ jobs:
           prev=$(git describe --tags --abbrev=0 --match 'plugin-v*' "$GITHUB_REF_NAME^" 2>/dev/null || true)
           gh release create "$GITHUB_REF_NAME" athenaeum.koplugin.zip \
             ${prev:+--notes-start-tag "$prev"} \
-            --title "Athenaeum plugin ${GITHUB_REF_NAME#plugin-v}" \
+            --title "athenaeum plugin v${GITHUB_REF_NAME#plugin-v}" \
             --generate-notes --latest=false
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
