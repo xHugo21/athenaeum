@@ -1745,6 +1745,18 @@ def test_migrate_retries_words_cached_as_missing(workdir):
         "a miss found after the migration stays cached"
 
 
+def test_vocabulary_can_send_a_learned_word_back(client):
+    client.post("/api/plugin/import", json=vocab_payload())
+    client.post("/vocabulary/learn", data={"word": "prescience", "learned": 1, "next": "/vocabulary"})
+    html = client.get("/vocabulary?show=learned").text
+    assert 'name="learned" value="0"' in html and "Learn again" in html
+    assert 'value="/vocabulary?show=learned"' in html, "the button keeps the current view"
+
+    client.post("/vocabulary/learn", data={"word": "prescience", "learned": 0, "next": "/vocabulary?show=learned"})
+    pending = client.get("/vocabulary").text
+    assert "prescience" in pending and "Learn again" not in pending, "the word is back to learn"
+
+
 def test_migrate_rebuilds_the_old_vocabulary_table(workdir):
     con = sqlite3.connect("athenaeum.db")
     con.executescript(

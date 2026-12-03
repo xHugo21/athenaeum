@@ -9,6 +9,8 @@
   .vocab-item .ctx b { color: var(--text); font-weight: 600; }
   .vocab-item .def { margin-top: 5px; font-size: 13px; color: var(--text-2); white-space: pre-line; }
   .vocab-item .meta { margin-top: 5px; font-size: 12px; color: var(--muted); }
+  .vocab-item .meta form { display: inline; }
+  .vocab-item .meta form button { margin-left: 6px; font-size: 12px; }
   .vocab-item .meta a { color: var(--muted); }
   .vocab-item .meta a:hover { color: var(--text); }
   .vocab-item.done .w { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 1px; }
@@ -50,6 +52,14 @@
       {% if v['book_id'] %}<a href="/books/{{ v['book_id'] }}">{{ v['book_title'] }}</a>{% elif v['book_title'] %}{{ v['book_title'] }}{% endif %}
       {% if v['book_title'] and v['create_time'] %} · {% endif %}
       {% if v['create_time'] %}<span class="num">{{ v['create_time'] | ts_date }}</span>{% endif %}
+      {% if v['learned'] %}
+      <form method="post" action="/vocabulary/learn">
+        <input type="hidden" name="word" value="{{ v['word'] }}">
+        <input type="hidden" name="learned" value="0">
+        <input type="hidden" name="next" value="/vocabulary?show={{ show }}{% if q %}&amp;q={{ q | urlencode }}{% endif %}">
+        <button class="linkbtn linkbtn-quiet" type="submit">Learn again</button>
+      </form>
+      {% endif %}
     </div>
   </div>
   {% endfor %}
