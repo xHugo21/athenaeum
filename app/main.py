@@ -1137,25 +1137,37 @@ def vocabulary(request: Request):
 @app.get("/vocabulary/study")
 def vocabulary_study(request: Request):
     word = request.query_params.get("word", "")
-    skip = request.query_params.get("skip", "")
     side = request.query_params.get("side", "word")
     if side not in ("word", "definition"):
         side = "word"
     with db() as con:
+        queue = [
+            r[0]
+            for r in con.execute("SELECT word FROM vocabulary WHERE learned=0 ORDER BY create_time DESC, word")
+        ]
         entry = con.execute("SELECT * FROM vocabulary WHERE word=?", (word,)).fetchone() if word else None
-        if not entry:
-            entry = con.execute(
-                "SELECT * FROM vocabulary WHERE learned=0 ORDER BY (word=?), RANDOM() LIMIT 1", (skip,)
-            ).fetchone()
+        if not entry and queue:
+            entry = con.execute("SELECT * FROM vocabulary WHERE word=?", (queue[0],)).fetchone()
         if side == "definition" and entry and entry["definition"] is None:
             definition = fetch_definition(entry["word"])
             if definition is not None:
                 con.execute("UPDATE vocabulary SET definition=? WHERE word=?", (definition, entry["word"]))
                 entry = con.execute("SELECT * FROM vocabulary WHERE word=?", (entry["word"],)).fetchone()
-        pending = con.execute("SELECT COUNT(*) FROM vocabulary WHERE learned=0").fetchone()[0]
+    pos = queue.index(entry["word"]) + 1 if entry and entry["word"] in queue else 0
     front = "definition" if side == "definition" and entry and entry["definition"] else "word"
     return templates.TemplateResponse(
-        request, "vocabulary_study.html", {"v": entry, "pending": pending, "side": side, "front": front}
+        request,
+        "vocabulary_study.html",
+        {
+            "v": entry,
+            "pending": len(queue),
+            "side": side,
+            "front": front,
+            "pos": pos,
+            "total": len(queue),
+            "prev_word": queue[pos - 2] if pos > 1 else "",
+            "next_word": queue[pos] if 0 < pos < len(queue) else (queue[0] if queue and not pos else ""),
+        },
     )
 
 
@@ -1167,11 +1179,13 @@ def vocabulary_learn(word: str = Form(...), learned: int = Form(1), next: str = 
 
 
 @app.post("/vocabulary/define")
-def vocabulary_define(word: str = Form(...), next: str = Form("/vocabulary")):
+def vocabulary_define(request: Request, word: str = Form(...), next: str = Form("/vocabulary")):
     definition = fetch_definition(word)
     if definition is not None:
         with db() as con:
             con.execute("UPDATE vocabulary SET definition=? WHERE word=?", (definition, word))
+    if "application/json" in request.headers.get("accept", ""):
+        return JSONResponse({"definition": definition})
     return RedirectResponse(safe_next(next), 303)
 
 

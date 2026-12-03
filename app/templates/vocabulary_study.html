@@ -22,18 +22,15 @@
   .flashcard-sentence { margin-top: 16px; font-size: 14px; line-height: 1.6; color: var(--text-2); }
   .flashcard-sentence b { color: var(--text); font-weight: 600; }
   .flashcard-hint { font-size: 12px; color: var(--muted); }
-  .flashcard-lookup { margin-top: 10px; }
   .flashcard-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 22px; }
-  .flashcard-source { margin-top: 16px; font-size: 12px; color: var(--muted); }
-  .flashcard-source a { color: var(--muted); }
-  .flashcard-source a:hover { color: var(--text); }
+  .flashcard-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; }
+  .flashcard-nav .step { font-size: 12px; color: var(--muted); }
   .flashcard-back:not([hidden]), .flashcard-front:not([hidden]) { animation: card-in .18s ease; }
   @keyframes card-in { from { opacity: 0; transform: translateY(4px); } }
   @media (max-width: 640px) {
     .flashcard-front { min-height: 220px; padding: 28px 20px; }
     .flashcard-back { padding: 20px; }
     .flashcard-word { font-size: 22px; }
-    .flashcard-actions { flex-direction: column; align-items: stretch; }
     .flashcard-actions form, .flashcard-actions .btn { width: 100%; }
   }
 </style>
@@ -50,7 +47,7 @@
   </div>
 
   {% if v %}
-  <div class="flashcard">
+  <div class="flashcard" data-word="{{ v['word'] }}">
     <button class="flashcard-front" type="button" id="card-front" aria-controls="card-back" aria-expanded="false">
       {% if front == 'definition' %}
       <span class="flashcard-def">{{ v['definition'] }}</span>
@@ -67,11 +64,7 @@
       {% elif v['definition'] == '' %}
       <p class="flashcard-def muted">The dictionary has no entry for this word.</p>
       {% else %}
-      <form class="flashcard-lookup" method="post" action="/vocabulary/define">
-        <input type="hidden" name="word" value="{{ v['word'] }}">
-        <input type="hidden" name="next" value="/vocabulary/study?word={{ v['word'] | urlencode }}&amp;side={{ side }}">
-        <button class="linkbtn" type="submit">Look up definition</button>
-      </form>
+      <p class="flashcard-def muted" id="card-def" data-pending="1" aria-live="polite">Looking up the definition…</p>
       {% endif %}
 
       {% if v['prev_context'] or v['next_context'] %}
@@ -82,20 +75,34 @@
         <form method="post" action="/vocabulary/learn">
           <input type="hidden" name="word" value="{{ v['word'] }}">
           <input type="hidden" name="learned" value="1">
-          <input type="hidden" name="next" value="/vocabulary/study?side={{ side }}">
+          <input type="hidden" name="next" value="/vocabulary/study?side={{ side }}{% if next_word %}&amp;word={{ next_word | urlencode }}{% endif %}">
           <button class="btn btn-primary" type="submit"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"/></svg>I knew it</button>
         </form>
-        <a class="btn btn-ghost" href="/vocabulary/study?side={{ side }}&amp;skip={{ v['word'] | urlencode }}">Not yet</a>
-        <button class="btn btn-ghost" type="button" data-unflip>Flip back</button>
       </div>
-
-      {% if v['book_title'] %}
-      <p class="flashcard-source">
-        {% if v['book_id'] %}<a href="/books/{{ v['book_id'] }}">{{ v['book_title'] }}</a>{% else %}{{ v['book_title'] }}{% endif %}
-      </p>
-      {% endif %}
     </div>
   </div>
+
+  <nav class="flashcard-nav" aria-label="Cards">
+    {% if prev_word %}
+    <a class="btn sm btn-ghost" href="/vocabulary/study?side={{ side }}&amp;word={{ prev_word | urlencode }}" rel="prev" aria-label="Previous card">
+      <svg class="icon icon-sm" aria-hidden="true"><use href="#i-arrow-left"/></svg>
+    </a>
+    {% else %}
+    <button class="btn sm btn-ghost" type="button" disabled aria-label="Previous card">
+      <svg class="icon icon-sm" aria-hidden="true"><use href="#i-arrow-left"/></svg>
+    </button>
+    {% endif %}
+    <span class="step num" aria-live="polite">{% if pos %}{{ pos }} of {{ total }}{% endif %}</span>
+    {% if next_word %}
+    <a class="btn sm btn-ghost" href="/vocabulary/study?side={{ side }}&amp;word={{ next_word | urlencode }}" rel="next" aria-label="Next card">
+      <svg class="icon icon-sm" aria-hidden="true"><use href="#i-arrow-right"/></svg>
+    </a>
+    {% else %}
+    <button class="btn sm btn-ghost" type="button" disabled aria-label="Next card">
+      <svg class="icon icon-sm" aria-hidden="true"><use href="#i-arrow-right"/></svg>
+    </button>
+    {% endif %}
+  </nav>
   {% else %}
   <div class="empty">Nothing left to learn. <a href="/vocabulary?show=learned">Look at the words you know</a>.</div>
   {% endif %}
@@ -108,15 +115,45 @@
     const front = document.getElementById('card-front');
     const back = document.getElementById('card-back');
     if (!front || !back) return;
+    const word = front.closest('.flashcard').dataset.word;
+    const def = document.getElementById('card-def');
+    const lookup = async () => {
+      if (!def || !def.dataset.pending) return;
+      def.dataset.pending = '';
+      let definition = null;
+      try {
+        const r = await fetch('/vocabulary/define', {
+          method: 'POST',
+          headers: { Accept: 'application/json' },
+          body: new URLSearchParams({ word }),
+        });
+        definition = (await r.json()).definition;
+      } catch (e) {}
+      if (definition === '') {
+        def.textContent = 'The dictionary has no entry for this word.';
+      } else if (definition) {
+        def.textContent = definition;
+        def.classList.remove('muted');
+      } else {
+        def.textContent = 'Could not reach the dictionary. Tap to try again.';
+        def.dataset.pending = '1';
+      }
+    };
     const flip = open => {
       front.hidden = open;
       back.hidden = !open;
       front.setAttribute('aria-expanded', String(open));
       const target = open ? back.querySelector('button, a') : front;
       if (target) target.focus();
+      if (open) lookup();
     };
     front.addEventListener('click', () => flip(true));
-    back.querySelectorAll('[data-unflip]').forEach(el => el.addEventListener('click', () => flip(false)));
+    if (def) def.addEventListener('click', lookup);
+    document.addEventListener('keydown', e => {
+      if (e.altKey || e.ctrlKey || e.metaKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+      const link = document.querySelector(e.key === 'ArrowRight' ? '.flashcard-nav a[rel="next"]' : e.key === 'ArrowLeft' ? '.flashcard-nav a[rel="prev"]' : null);
+      if (link) link.click();
+    });
   })();
 </script>
 {% endblock %}
