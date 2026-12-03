@@ -1534,6 +1534,8 @@ def test_plugin_vocabulary_import_and_learned_sticks(client):
     html = client.get("/vocabulary").text
     assert "prescience" in html and "of the Guild was feared." in html
     assert 'href="/books/1"' in html, "a synced word links back to its book"
+    meta = re.search(r'<div class="meta">.*?</div>', html, re.S).group(0)
+    assert "of the Guild was feared." in meta and "Dune" in meta, "the sentence leads the metadata line"
 
     r = client.post("/vocabulary/learn", data={"word": "prescience", "learned": 1, "next": "/vocabulary"}, follow_redirects=False)
     assert r.status_code == 303

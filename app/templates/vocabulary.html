@@ -5,7 +5,7 @@
   .vocab-list { border-top: 1px solid var(--line); margin-top: 20px; }
   .vocab-item { padding: 14px 0; border-bottom: 1px solid var(--line); }
   .vocab-item .w { display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 600; letter-spacing: -.012em; }
-  .vocab-item .ctx { margin-top: 3px; font-size: 13px; color: var(--text-2); }
+  .vocab-item .ctx { font-size: 13px; color: var(--text-2); }
   .vocab-item .ctx b { color: var(--text); font-weight: 600; }
   .vocab-item .def { margin-top: 5px; font-size: 13px; color: var(--text-2); white-space: pre-line; }
   .vocab-item .meta { margin-top: 5px; font-size: 12px; color: var(--muted); }
@@ -62,11 +62,11 @@
       </form>
       {% endif %}
     </div>
-    {% if v['prev_context'] or v['next_context'] %}
-    <div class="ctx">{{ v['prev_context'] or '' }}<b>{{ v['word'] }}</b>{{ v['next_context'] or '' }}</div>
-    {% endif %}
+    {% set ctx = v['prev_context'] or v['next_context'] %}
     {% if v['definition'] %}<div class="def">{{ v['definition'] }}</div>{% endif %}
     <div class="meta">
+      {% if ctx %}<span class="ctx">{{ v['prev_context'] or '' }}<b>{{ v['word'] }}</b>{{ v['next_context'] or '' }}</span>{% endif %}
+      {% if ctx and (v['book_title'] or v['create_time']) %} · {% endif %}
       {% if v['book_id'] %}<a href="/books/{{ v['book_id'] }}">{{ v['book_title'] }}</a>{% elif v['book_title'] %}{{ v['book_title'] }}{% endif %}
       {% if v['book_title'] and v['create_time'] %} · {% endif %}
       {% if v['create_time'] %}<span class="num">{{ v['create_time'] | ts_date }}</span>{% endif %}
