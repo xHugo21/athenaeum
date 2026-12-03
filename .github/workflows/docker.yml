@@ -22,7 +22,7 @@ jobs:
           images: ghcr.io/${{ github.repository }}
           tags: |
             type=sha,prefix=
-            type=raw,value=latest
+            type=raw,value=edge
       - uses: docker/build-push-action@v6
         with:
           context: .
