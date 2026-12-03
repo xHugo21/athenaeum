@@ -25,6 +25,12 @@
   .flashcard-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 22px; }
   .flashcard-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; }
   .flashcard-nav .step { font-size: 12px; color: var(--muted); }
+  .flashcard-keys { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px 14px; margin-top: 12px; color: var(--muted); font-size: 11px; }
+  .flashcard-keys span { display: inline-flex; align-items: center; gap: 4px; }
+  .flashcard-keys kbd {
+    min-width: 16px; padding: 1px 4px; border: 1px solid var(--line-2); border-radius: 4px;
+    font: 500 10px/1.5 "Geist Mono", ui-monospace, monospace; text-align: center;
+  }
   .flashcard-back:not([hidden]), .flashcard-front:not([hidden]) { animation: card-in .18s ease; }
   @keyframes card-in { from { opacity: 0; transform: translateY(4px); } }
   @media (max-width: 640px) {
@@ -32,6 +38,7 @@
     .flashcard-back { padding: 20px; }
     .flashcard-word { font-size: 22px; }
     .flashcard-actions form, .flashcard-actions .btn { width: 100%; }
+    .flashcard-keys { display: none; }
   }
 </style>
 
@@ -57,7 +64,7 @@
       <span class="flashcard-hint">Tap to flip</span>
     </button>
 
-    <div class="flashcard-back" id="card-back" hidden>
+    <div class="flashcard-back" id="card-back" tabindex="-1" hidden>
       <p class="flashcard-word">{{ v['word'] }}</p>
       {% if v['definition'] %}
       <p class="flashcard-def">{{ v['definition'] }}</p>
@@ -72,7 +79,7 @@
       {% endif %}
 
       <div class="flashcard-actions">
-        <form method="post" action="/vocabulary/learn">
+        <form method="post" action="/vocabulary/learn" id="card-learn">
           <input type="hidden" name="word" value="{{ v['word'] }}">
           <input type="hidden" name="learned" value="1">
           <input type="hidden" name="next" value="/vocabulary/study?side={{ side }}{% if next_word %}&amp;word={{ next_word | urlencode }}{% endif %}">
@@ -103,6 +110,12 @@
     </button>
     {% endif %}
   </nav>
+
+  <p class="flashcard-keys">
+    <span><kbd>space</kbd> flip</span>
+    <span><kbd>←</kbd><kbd>→</kbd> cards</span>
+    <span><kbd>⌘</kbd><kbd>↵</kbd> knew it</span>
+  </p>
   {% else %}
   <div class="empty">Nothing left to learn. <a href="/vocabulary?show=learned">Look at the words you know</a>.</div>
   {% endif %}
@@ -143,16 +156,31 @@
       front.hidden = open;
       back.hidden = !open;
       front.setAttribute('aria-expanded', String(open));
-      const target = open ? back.querySelector('button, a') : front;
-      if (target) target.focus();
+      (open ? back : front).focus();
       if (open) lookup();
     };
     front.addEventListener('click', () => flip(true));
     if (def) def.addEventListener('click', lookup);
+    const learn = document.getElementById('card-learn');
+    const typing = el => /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
     document.addEventListener('keydown', e => {
-      if (e.altKey || e.ctrlKey || e.metaKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
-      const link = document.querySelector(e.key === 'ArrowRight' ? '.flashcard-nav a[rel="next"]' : e.key === 'ArrowLeft' ? '.flashcard-nav a[rel="prev"]' : null);
-      if (link) link.click();
+      if (typing(e.target)) return;
+      if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+        e.preventDefault();
+        if (back.hidden) flip(true);
+        else if (learn) learn.requestSubmit();
+        return;
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === ' ' && e.target.tagName !== 'BUTTON') {
+        e.preventDefault();
+        flip(back.hidden);
+      } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        const link = document.querySelector(
+          e.key === 'ArrowRight' ? '.flashcard-nav a[rel="next"]' : '.flashcard-nav a[rel="prev"]'
+        );
+        if (link) link.click();
+      }
     });
   })();
 </script>

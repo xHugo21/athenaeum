@@ -1539,9 +1539,10 @@ def test_plugin_vocabulary_import_and_learned_sticks(client):
 def test_vocabulary_study_card(client):
     client.post("/api/plugin/import", json=vocab_payload())
     html = client.get("/vocabulary/study").text
-    assert 'id="card-front"' in html and 'id="card-back" hidden' in html
+    assert 'id="card-front"' in html and re.search(r'id="card-back"[^>]*hidden', html)
     assert "of the Guild was feared." in html and "I knew it" in html
     assert "Word first" in html and "Meaning first" in html
+    assert 'id="card-learn"' in html and "<kbd>space</kbd>" in html, "keys flip and reveal the shortcut legend"
 
     client.post("/vocabulary/learn", data={"word": "prescience", "learned": 1, "next": "/vocabulary/study"})
     assert "Nothing left to learn" in client.get("/vocabulary/study").text
