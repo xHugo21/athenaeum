@@ -134,6 +134,7 @@
   .wordmark { font-size: 15px; font-weight: 600; letter-spacing: -.02em; color: var(--text); }
   .wordmark:hover { text-decoration: none; }
   .wordmark b { color: var(--accent); font-weight: 600; }
+  .logo { display: none; }
   .topnav { display: flex; gap: 22px; font-size: 13px; }
   .topnav a { color: var(--muted); }
   .topnav a:hover { color: var(--text); text-decoration: none; }
@@ -388,7 +389,10 @@
     .star { width: 32px; height: 32px; }
     .star .icon { width: 32px; height: 32px; }
     .topbar { height: 52px; gap: 16px; }
+    .logo { display: inline-flex; }
+    .wordmark { display: none; }
     .topnav { gap: 16px; font-size: 13px; }
+    .topnav .nav-library { display: none; }
     main { padding: 20px 14px 72px; }
     .page-head { align-items: flex-start; margin-bottom: 18px; }
     .page-head h1 { font-size: 20px; }
