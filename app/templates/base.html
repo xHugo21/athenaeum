@@ -90,7 +90,10 @@
     <div class="palette-field">
       <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
       <input id="palette-input" type="text" role="combobox" aria-label="Search books or run a command" aria-expanded="false" aria-controls="palette-list" aria-autocomplete="list" aria-activedescendant="" placeholder="Search books or run a command" autocomplete="off" spellcheck="false">
-      <kbd class="palette-esc">esc</kbd>
+      <button class="palette-esc" type="button" id="palette-close" aria-label="Close">
+        <svg class="icon" aria-hidden="true"><use href="#i-x"/></svg>
+        <span class="palette-esc-key">esc</span>
+      </button>
     </div>
     <div class="palette-list" id="palette-list" role="listbox" aria-label="Results"></div>
     <p class="palette-empty" id="palette-empty" hidden>Nothing matches.</p>
@@ -375,6 +378,7 @@
     }
 
     trigger.addEventListener('click', () => (root.hidden ? open(trigger) : close()));
+    document.getElementById('palette-close').addEventListener('click', () => close());
     root.querySelector('.palette-backdrop').addEventListener('click', () => close());
     input.addEventListener('input', render);
 
