@@ -46,7 +46,7 @@
 {% if words %}
 <div class="vocab-list">
   {% for v in words %}
-  <div class="vocab-item{% if v['learned'] %} done{% endif %}">
+  <div class="vocab-item{% if v['learned'] %} done{% endif %}"{% if v['definition'] is none and not v['learned'] %} data-word="{{ v['word'] }}" data-lookup="1"{% endif %}>
     <div class="w">
       {{ v['word'] }}
       {% if v['learned'] %}
@@ -61,7 +61,8 @@
       {% endif %}
     </div>
     {% set ctx = v['prev_context'] or v['next_context'] %}
-    {% if v['definition'] %}<div class="def">{{ v['definition'] }}</div>{% endif %}
+    {% if v['definition'] %}<div class="def">{{ v['definition'] }}</div>
+    {% elif v['definition'] is none and not v['learned'] %}<div class="def" data-pending="1" hidden></div>{% endif %}
     <div class="meta">
       {% if ctx %}{{ v['prev_context'] or '' }}{{ v['word'] }}{{ v['next_context'] or '' }}{% endif %}
       {% if ctx and (v['book_title'] or v['create_time']) %} · {% endif %}
@@ -80,4 +81,32 @@
   {% if not pending and not learned %}Turn on the vocabulary builder plugin in KOReader first: it lives in Tools → Vocabulary builder.{% endif %}
 </div>
 {% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (() => {
+    const items = Array.from(document.querySelectorAll('.vocab-item[data-lookup]'));
+    const fill = async item => {
+      let definition = null;
+      try {
+        const r = await fetch('/vocabulary/define', {
+          method: 'POST',
+          headers: { Accept: 'application/json' },
+          body: new URLSearchParams({ word: item.dataset.word }),
+        });
+        definition = (await r.json()).definition;
+      } catch (e) {}
+      if (definition) {
+        const slot = item.querySelector('.def');
+        slot.textContent = definition;
+        slot.hidden = false;
+      }
+      item.removeAttribute('data-lookup');
+    };
+    (async () => {
+      for (const item of items) await fill(item);
+    })();
+  })();
+</script>
 {% endblock %}

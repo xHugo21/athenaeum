@@ -24,7 +24,7 @@
 - **Pace & time left** — reading speed in pages per hour, estimated time left in the current book and a projected finish date based on your last two weeks.
 - **KOReader import** — sync books, sessions, highlights, notes and bookmarks over Wi-Fi with koinsight.koplugin, or upload the device's SQLite file.
 - **Annotations** — highlights, notes and bookmarks per book, imported from KOReader or added by hand, editable and deletable, exportable as Markdown.
-- **Vocabulary** — the words saved in KOReader's vocabulary builder, with the sentence they came from and the book they belong to. Study them as cards until they are marked learned; definitions are fetched on demand and kept with the word.
+- **Vocabulary** — the words saved in KOReader's vocabulary builder, with the sentence they came from and the book they belong to. Study them as cards until they are marked learned; a new word's definition is looked up the first time it shows up in the list and kept with the word.
 - **Share story** — turn a book's cover, rating and a highlight you pick into a 1080×1920 image, shared from the phone or downloaded as a file. Rendered in the browser, nothing leaves the server.
 - **Statistics** — totals, current and best streak, best and longest day, 12-month reading, average time per weekday, time-of-day profile and top books, all time or any single year.
 - **Calendar** — per-day reading time and pages, broken down by book.

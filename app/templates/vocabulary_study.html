@@ -199,6 +199,7 @@
     }, true);
     front.addEventListener('click', () => flip(true));
     if (def) def.addEventListener('click', lookup);
+    lookup();
     const learn = document.getElementById('card-learn');
     const typing = el => /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
     document.addEventListener('keydown', e => {

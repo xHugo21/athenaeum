@@ -1607,6 +1607,25 @@ def test_vocabulary_offers_study_only_for_words_with_a_definition(client):
     assert 'href="/vocabulary/study"' not in client.get("/vocabulary").text
 
 
+def test_vocabulary_looks_missing_definitions_up_on_arrival(client):
+    client.post("/api/plugin/import", json=vocab_payload(vocab=[
+        {"word": "kanly", "create_time": 2},
+        {"word": "anathema", "create_time": 1},
+    ]))
+    html = client.get("/vocabulary").text
+    assert html.count('data-lookup="1"') == 2 and 'data-word="kanly"' in html, \
+        "words that never reached the dictionary are looked up as soon as the list opens"
+
+    with sqlite3.connect("athenaeum.db") as c:
+        c.execute("UPDATE vocabulary SET definition='' WHERE word='anathema'")
+    assert client.get("/vocabulary").text.count('data-lookup="1"') == 1, \
+        "a word the dictionary does not know is not asked for twice"
+
+    with sqlite3.connect("athenaeum.db") as c:
+        c.execute("UPDATE vocabulary SET learned=1 WHERE word='kanly'")
+    assert 'data-lookup="1"' not in client.get("/vocabulary?show=all").text, "learned words need no definition"
+
+
 def test_vocabulary_definition_lookup(client, monkeypatch):
     client.post("/api/plugin/import", json=vocab_payload(
         vocab=[{"word": "anathema", "title": "Ulysses", "create_time": 1}],
@@ -1671,6 +1690,13 @@ def test_study_card_drops_the_book_and_the_extra_buttons(client):
     assert "Dune" not in html and "/books/1" not in html, "study hides where the word came from"
     assert "Not yet" not in html and "Flip back" not in html
     assert "Look up definition" not in html, "the definition loads on flip, no reload"
+
+
+def test_study_card_looks_the_definition_up_before_the_flip(client):
+    client.post("/api/plugin/import", json=vocab_payload())
+    html = client.get("/vocabulary/study").text
+    assert re.search(r"addEventListener\('click', lookup\);\s*lookup\(\);", html), \
+        "the card fetches on arrival instead of waiting for the flip"
 
 
 def test_definition_lookup_answers_json_for_the_card(client, monkeypatch):
