@@ -1116,6 +1116,17 @@ def delete_tbr(book_id: int):
     return RedirectResponse("/tbr", 303)
 
 
+def context_window(prev, next, keep=90):
+    prev, next = prev or "", next or ""
+    if len(prev) > keep:
+        tail = prev[-keep:].lstrip()
+        prev = "…" + (tail.split(" ", 1)[-1] if " " in tail else tail)
+    if len(next) > keep:
+        head = next[:keep].rstrip()
+        next = (head.rsplit(" ", 1)[0] if " " in head else head) + "…"
+    return prev, next
+
+
 @app.get("/vocabulary")
 def vocabulary(request: Request):
     show = request.query_params.get("show", "pending")
@@ -1136,6 +1147,9 @@ def vocabulary(request: Request):
             + " ORDER BY learned, create_time DESC, word",
             params,
         ).fetchall()
+        rows = [dict(r) for r in rows]
+        for r in rows:
+            r["prev_context"], r["next_context"] = context_window(r["prev_context"], r["next_context"])
         counts = dict(con.execute("SELECT learned, COUNT(*) FROM vocabulary GROUP BY learned").fetchall())
         studiable = con.execute(
             "SELECT COUNT(*) FROM vocabulary WHERE learned=0 AND (definition IS NULL OR definition <> '')"

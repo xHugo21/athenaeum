@@ -1535,7 +1535,10 @@ def test_plugin_vocabulary_import_and_learned_sticks(client):
     assert "prescience" in html and "of the Guild was feared." in html
     assert 'href="/books/1"' in html, "a synced word links back to its book"
     meta = re.search(r'<div class="meta">.*?</div>', html, re.S).group(0)
-    assert "of the Guild was feared." in meta and "Dune" in meta, "the sentence leads the metadata line"
+    ctx = re.search(r'<p class="ctx"[^>]*>.*?</p>', html, re.S).group(0)
+    assert "“The prescience of the Guild was feared.”" in ctx, "the sentence is quoted on its own line"
+    assert "of the Guild was feared." in ctx and "of the Guild" not in meta and "Dune" in meta, \
+        "the sentence keeps its own line and the meta line keeps the book"
 
     r = client.post("/vocabulary/learn", data={"word": "prescience", "learned": 1, "next": "/vocabulary"}, follow_redirects=False)
     assert r.status_code == 303
@@ -1624,6 +1627,21 @@ def test_vocabulary_looks_missing_definitions_up_on_arrival(client):
     with sqlite3.connect("athenaeum.db") as c:
         c.execute("UPDATE vocabulary SET learned=1 WHERE word='kanly'")
     assert 'data-lookup="1"' not in client.get("/vocabulary?show=all").text, "learned words need no definition"
+
+
+def test_vocabulary_keeps_the_context_next_to_the_word(client):
+    prev = " ".join(f"w{i:02d}" for i in range(40))
+    next = " ".join(f"x{i:02d}" for i in range(40))
+    client.post("/api/plugin/import", json=vocab_payload(vocab=[{
+        "word": "kanly", "create_time": 1, "prev_context": prev + " ", "next_context": " " + next,
+    }]))
+    ctx = re.search(r'<p class="ctx"[^>]*>.*?</p>', client.get("/vocabulary").text, re.S).group(0)
+    assert "w39" in ctx and "w00" not in ctx and "x00" in ctx and "x39" not in ctx, \
+        "a paragraph-long context is cut down to the words around the entry"
+    assert "<b>" not in ctx, "the word carries no emphasis of its own"
+
+    card = client.get("/vocabulary/study").text
+    assert "w00" in card and "x39" in card, "the card still holds the whole sentence"
 
 
 def test_vocabulary_definition_lookup(client, monkeypatch):
