@@ -169,6 +169,34 @@
       if (open) lookup();
     };
     const flipped = () => card.hasAttribute('data-flipped');
+    const go = direction => {
+      const link = document.querySelector(`.flashcard-nav a[rel="${direction}"]`);
+      if (link) link.click();
+    };
+    let swiped = false;
+    let origin = null;
+    card.addEventListener('touchstart', e => {
+      const touch = e.touches[0];
+      swiped = false;
+      origin = touch ? { x: touch.clientX, y: touch.clientY, scroll: window.scrollY } : null;
+    }, { passive: true });
+    card.addEventListener('touchend', e => {
+      const touch = e.changedTouches[0];
+      const dx = touch && origin ? touch.clientX - origin.x : 0;
+      const dy = touch && origin ? touch.clientY - origin.y : 0;
+      const scrolled = origin ? Math.abs(window.scrollY - origin.scroll) > 8 : false;
+      origin = null;
+      if (scrolled || Math.max(Math.abs(dx), Math.abs(dy)) < 40) return;
+      swiped = true;
+      if (Math.abs(dx) > Math.abs(dy)) go(dx < 0 ? 'next' : 'prev');
+      else flip(!flipped());
+    }, { passive: true });
+    card.addEventListener('click', e => {
+      if (!swiped) return;
+      e.preventDefault();
+      e.stopPropagation();
+      swiped = false;
+    }, true);
     front.addEventListener('click', () => flip(true));
     if (def) def.addEventListener('click', lookup);
     const learn = document.getElementById('card-learn');
@@ -186,10 +214,7 @@
         e.preventDefault();
         flip(!flipped());
       } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-        const link = document.querySelector(
-          e.key === 'ArrowRight' ? '.flashcard-nav a[rel="next"]' : '.flashcard-nav a[rel="prev"]'
-        );
-        if (link) link.click();
+        go(e.key === 'ArrowRight' ? 'next' : 'prev');
       }
     });
   })();
