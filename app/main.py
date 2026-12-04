@@ -1268,6 +1268,13 @@ def rebuild_aggregates(con):
     )
 
 
+def mark_finished(con):
+    con.execute(
+        "UPDATE books SET status='finished' "
+        "WHERE status='reading' AND total_pages>0 AND pages_read*100 >= total_pages*95"
+    )
+
+
 def add_book_row(con, title, author, md5, total_seconds, pages_read, total_pages, last_read_at):
     status = "finished" if total_pages and pages_read >= total_pages else "reading"
     cur = con.execute(
@@ -1350,6 +1357,7 @@ async def plugin_import(request: Request):
                         (word, by_title.get(norm(title or "")), title, v.get("create_time"), v.get("prev_context"), v.get("next_context")),
                     )
         rebuild_aggregates(con)
+        mark_finished(con)
     return {"message": "Upload successful", "created": created}
 
 
@@ -1386,6 +1394,7 @@ def import_koreader(file: UploadFile):
             for page, start, dur, tp in s.sessions:
                 upsert_session(con, bid, page, start, dur, tp)
         rebuild_aggregates(con)
+        mark_finished(con)
     return RedirectResponse(f"/?imported={created}", 303)
 
 

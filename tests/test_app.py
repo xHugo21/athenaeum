@@ -145,6 +145,41 @@ def test_file_reimport_propagates_title_on_md5_match(client):
         assert title == "The Hobbit, or There and Back Again", "md5 match must propagate corrected title"
 
 
+def test_import_finishes_books_past_95_percent(client):
+    def import_pages(title, md5, pages_read):
+        data = koreader_bytes(title=title, md5=md5, pages_read=pages_read)
+        r = client.post("/import", files={"file": ("statistics.sqlite3", data, "application/octet-stream")}, follow_redirects=False)
+        assert r.status_code == 303
+
+    import_pages("Nearly Done", "b" * 32, 285)
+    import_pages("Just Short", "c" * 32, 284)
+    with sqlite3.connect("athenaeum.db") as c:
+        c.execute("UPDATE books SET status='abandoned' WHERE title='Nearly Done'")
+
+    import_pages("Nearly Done", "b" * 32, 285)
+
+    with sqlite3.connect("athenaeum.db") as c:
+        statuses = dict(c.execute("SELECT title, status FROM books").fetchall())
+    assert statuses == {"Nearly Done": "abandoned", "Just Short": "reading"}, "95% of 300 pages is 285"
+
+    import_pages("Almost Done", "d" * 32, 285)
+    with sqlite3.connect("athenaeum.db") as c:
+        (status,) = c.execute("SELECT status FROM books WHERE title='Almost Done'").fetchone()
+    assert status == "finished"
+
+    payload = {
+        "version": "0.3.4",
+        "books": [{"id": 1, "title": "Plugin Nearly Done", "authors": "Someone", "pages": 300,
+                   "total_read_time": 600, "total_read_pages": 290, "last_open": 1700086400, "md5": "e" * 32}],
+        "stats": [],
+        "annotations": {},
+    }
+    assert client.post("/api/plugin/import", json=payload).status_code == 200
+    with sqlite3.connect("athenaeum.db") as c:
+        (status,) = c.execute("SELECT status FROM books WHERE title='Plugin Nearly Done'").fetchone()
+    assert status == "finished", "plugin sync applies the same rule"
+
+
 def test_manual_add_with_isbn(client, monkeypatch):
     monkeypatch.setattr(
         main.httpx,
