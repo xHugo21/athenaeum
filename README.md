@@ -18,21 +18,20 @@
 
 ## Features
 
-- **Library** — cover grid or shelf view with search, sorting (title, author, rating, time, pages, added) and filters by status, rating and label.
-- **Command palette** — `⌘K` / `Ctrl+K` from any page to jump to a book, a section or an action: add a book, toggle the theme, download the database, sign out.
-- **Books** — title, author, ISBN, pages, reading time, progress, rating, review and cover. Add books manually (metadata filled in from Open Library by ISBN), edit, rate or delete them, or select several at once for bulk labeling and status changes.
+- **Library** — cover grid or a shelf of spines coloured from each cover, with search, sorting (title, author, rating, time, pages, added) and filters by status, rating and label. On a phone the shelf scrolls sideways, one book at a time, and the one in the middle turns to face you.
+- **Command palette** — `⌘K` / `Ctrl+K` from any page to jump to a book, a section or an action: add a book, toggle the theme, download the database, sign out. Results are ranked by how often and how recently you pick them.
+- **Books** — title, author, ISBN, pages, reading time, progress, rating, review and cover. Add one by ISBN, title or author across Open Library and Google Books, filter the search by language and pick the edition; edit, rate or delete a book, or select several at once for bulk labeling and status changes.
 - **Pace & time left** — reading speed in pages per hour, estimated time left in the current book and a projected finish date based on your last two weeks.
-- **KOReader import** — sync books, sessions, highlights, notes and bookmarks over Wi-Fi with koinsight.koplugin, or upload the device's SQLite file.
+- **KOReader import** — sync books, sessions, highlights, notes, bookmarks and vocabulary over Wi-Fi with athenaeum.koplugin, or upload the device's SQLite file.
 - **Annotations** — highlights, notes and bookmarks per book, imported from KOReader or added by hand, editable and deletable, exportable as Markdown.
-- **Vocabulary** — the words saved in KOReader's vocabulary builder, with the sentence they came from and the book they belong to. Study them as cards until they are marked learned; a new word's definition is looked up the first time it shows up in the list and kept with the word.
-- **Share story** — turn a book's cover, rating and a highlight you pick into a 1080×1920 image, shared from the phone or downloaded as a file. Rendered in the browser, nothing leaves the server.
+- **Vocabulary** — the words saved in KOReader's vocabulary builder, each with the sentence it came from and the book it belongs to. Definitions are looked up in Spanish (Wikcionario, then the RAE) and English. Study them as flip cards.
+- **Share story** — turn a book's cover, rating and a highlight you pick into a shareable image. Rendered in the browser, nothing leaves the server.
 - **Statistics** — totals, current and best streak, best and longest day, 12-month reading, average time per weekday, time-of-day profile and top books, all time or any single year.
 - **Calendar** — per-day reading time and pages, broken down by book.
 - **To-read list** — wishlist kept separate from the library.
 - **Labels** — tag books and browse the library by tag.
-- **Covers** — fetched from Open Library by ISBN, or uploaded manually; a generated placeholder when offline.
+- **Covers** — fetched from Open Library by ISBN, with Google Books as a fallback, or uploaded manually.
 - **Own your data** — whole SQLite database downloadable at any time; single file, no external service.
-- **Private by default** — password gate, single-owner instance, dark mode, phone and desktop layouts.
 
 ## Run locally
 
