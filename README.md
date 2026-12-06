@@ -11,9 +11,9 @@
 </div>
 
 <div align="center">
-  <a href="assets/demo.mp4"><img width="70%" alt="Walkthrough of athenaeum: filtering the library by label, the shelf view, a book with reading speed and time left, its highlights, the to-read list, label management, reading statistics and the calendar" src="assets/demo.gif" /></a>
+  <a href="assets/demo.mp4"><img width="70%" alt="Walkthrough of athenaeum: filtering the library by label, the shelf of spines with one book turning to face the reader, the command palette jumping into a book with reading speed and time left, its highlights, the words list and a card marked learned, then reading statistics from the totals down to the time-of-day profile, and the calendar with a day picked out" src="assets/demo.gif" /></a>
   <img width="1.5%" alt="" src="assets/divider.svg" />
-  <a href="assets/demo-mobile.mp4"><img width="21%" alt="The library, a book with reading speed and time left, its highlights, the to-read list and the stats page at phone width, in dark mode" src="assets/demo-mobile.gif" /></a>
+  <a href="assets/demo-mobile.mp4"><img width="21%" alt="The library, the carousel shelf, a book with reading speed and time left, the words list, a card flipped and swiped, the statistics page and the calendar at phone width, in dark mode" src="assets/demo-mobile.gif" /></a>
 </div>
 
 ## Features
@@ -32,6 +32,7 @@
 - **Labels** — tag books and browse the library by tag.
 - **Covers** — fetched from Open Library by ISBN, with Google Books as a fallback, or uploaded manually.
 - **Own your data** — whole SQLite database downloadable at any time; single file, no external service.
+- **Private by default** — password gate, single-owner instance, dark mode, phone and desktop layouts.
 
 ## Run locally
 
