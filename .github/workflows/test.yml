@@ -3,7 +3,15 @@ name: test
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "athenaeum.koplugin/**"
   pull_request:
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "athenaeum.koplugin/**"
   workflow_dispatch:
   workflow_call:
 
