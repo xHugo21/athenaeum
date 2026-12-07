@@ -31,6 +31,7 @@ sys.path.insert(0, str(ROOT))
 
 from parity.seed import (
     COVER_JPEG,
+    UPSTREAMS,
     FROZEN_TS,
     PASSWORD,
     PLUGIN_MD5,
@@ -87,51 +88,8 @@ class Resp:
 
 
 STUB_ROUTES = [
-    ("openlibrary.org/api/books", Resp({
-        "ISBN:9780441478125": {"details": {
-            "title": "The Left Hand of Darkness",
-            "authors": [{"name": "Ursula K. Le Guin"}],
-            "number_of_pages": 304,
-            "publishers": ["Ace Books"],
-            "publish_date": "1969",
-        }},
-        "ISBN:9781635575637": {"details": {
-            "title": "Piranesi",
-            "authors": [{"name": "Susanna Clarke"}, {"name": "Someone Else"}],
-            "number_of_pages": 245,
-            "publishers": [],
-        }},
-    })),
-    ("openlibrary.org/search.json", Resp({"docs": [
-        {"title": "The Left Hand of Darkness", "author_name": ["Ursula K. Le Guin"],
-         "first_publish_year": 1969, "number_of_pages_median": 304,
-         "isbn": ["0441478123", "9780441478125"], "cover_i": 240727},
-        {"title": "A Wizard of Earthsea", "author_name": ["Ursula K. Le Guin"],
-         "first_publish_year": 1968, "isbn": [], "cover_i": None},
-        {"title": "No Author No Cover", "isbn": ["not-an-isbn"]},
-    ]})),
-    ("googleapis.com/books", Resp({"items": [
-        {"volumeInfo": {"title": "The Left Hand of Darkness", "authors": ["Ursula K. Le Guin"],
-                        "pageCount": 304, "publisher": "Ace",
-                        "publishedDate": "1969-03-01",
-                        "industryIdentifiers": [{"type": "ISBN_13", "identifier": "9780441478125"}],
-                        "imageLinks": {"thumbnail": "http://books.google.com/cover.jpg"}}},
-        {"volumeInfo": {"title": "Untitled Item"}},
-    ]})),
-    ("covers.openlibrary.org", Resp(content=COVER_JPEG)),
-    ("books.google.com", Resp(content=COVER_JPEG)),
-    ("es.wiktionary.org", Resp({"query": {"pages": {"1": {"extract": (
-        "== {{lengua|es}} ==\n=== Etimología ===\nDel latín.\n"
-        "=== Sustantivo masculino ===\n;1: Utensilio para escribir.\n"
-        ";2: Corto.\n"
-    )}}}})),
-    ("rae-api.com", Resp({"data": {"meanings": [
-        {"senses": [{"description": "Utensilio con que se escribe.",
-                     "category_labels": ["general"]}]},
-    ]}})),
-    ("dictionaryapi.dev", Resp([{"meanings": [
-        {"partOfSpeech": "noun", "definitions": [{"definition": "An instrument for writing."}]},
-    ]}])),
+    (fragment, Resp(content=payload) if isinstance(payload, bytes) else Resp(payload))
+    for fragment, payload in UPSTREAMS
 ]
 
 

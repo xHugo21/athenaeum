@@ -136,7 +136,7 @@
 <section class="section">
   <div class="chart">
     <h2>Time of day</h2>
-    <div class="cap">Hours read at each hour of the day, {{ year or 'all time' }} · peak {{ '%02d' % peak_hour }}:00 with {{ (max_hour / 3600) | round(0) | int }}h</div>
+    <div class="cap">Hours read at each hour of the day, {{ year or 'all time' }} · peak {{ '%02d' | format(peak_hour) }}:00 with {{ (max_hour / 3600) | round(0) | int }}h</div>
     {% if max_hour > 1 %}
     <svg class="profile" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Hours read at each hour of the day">
       <path class="fill" d="{{ profile_area }}"/>

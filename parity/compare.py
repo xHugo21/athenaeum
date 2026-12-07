@@ -12,6 +12,7 @@ per-table database digests afterwards both match.
 import argparse
 import base64
 import hashlib
+import http.server
 import json
 import os
 import pathlib
@@ -21,6 +22,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 import httpx
@@ -28,7 +30,7 @@ import httpx
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from parity.seed import copy_db, pin_mtimes, synthetic_seed
+from parity.seed import UPSTREAMS, copy_db, pin_mtimes, synthetic_seed
 
 BIN = ROOT / "target" / "debug" / "athenaeum"
 TOKEN_RE = re.compile(r"\d+\|[0-9a-f]{32}\|[0-9a-f]{64}")
@@ -89,13 +91,40 @@ def digests(db_path: pathlib.Path) -> tuple[dict, int]:
     return out, version
 
 
+def start_stub():
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            for fragment, payload in UPSTREAMS:
+                if fragment in self.path:
+                    if isinstance(payload, bytes):
+                        body, kind = payload, "image/jpeg"
+                    else:
+                        body, kind = json.dumps(payload).encode(), "application/json"
+                    self.send_response(200)
+                    self.send_header("Content-Type", kind)
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return
+            self.send_response(404)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server
+
+
 def free_port() -> int:
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         return sock.getsockname()[1]
 
 
-def start_server(db_path: pathlib.Path, manifest: dict) -> tuple[subprocess.Popen, str]:
+def start_server(db_path: pathlib.Path, manifest: dict, stub_base: str) -> tuple[subprocess.Popen, str]:
     port = free_port()
     env = {
         **os.environ,
@@ -105,6 +134,8 @@ def start_server(db_path: pathlib.Path, manifest: dict) -> tuple[subprocess.Pope
         "ATHENAEUM_PLUGIN_TOKEN": manifest["plugin_token"],
         "ATHENAEUM_STATIC_V": str(manifest.get("static_v", 1700000000)),
         "TZ": "UTC",
+        "ATHENAEUM_STUB_HTTP": stub_base,
+        "ATHENAEUM_NOW": str(manifest["frozen_ts"]),
     }
     process = subprocess.Popen(
         [str(BIN)], cwd=str(ROOT), env=env,
@@ -183,6 +214,9 @@ def main() -> int:
     synthetic_seed(seed_db)
     pin_mtimes(seed_root / "covers")
 
+    stub = start_stub()
+    stub_base = f"http://127.0.0.1:{stub.server_address[1]}"
+
     passed = 0
     failures = []
     kinds = {}
@@ -194,7 +228,7 @@ def main() -> int:
         shutil.copytree(seed_root / "covers", work / "covers")
         process = None
         try:
-            process, base = start_server(db_path, manifest)
+            process, base = start_server(db_path, manifest, stub_base)
             client = httpx.Client(base_url=base, follow_redirects=False, timeout=20)
             if doc["request"].get("auth"):
                 client.post("/login", data={"password": manifest["password"]})
@@ -224,6 +258,7 @@ def main() -> int:
                 print(f"pass {path.stem}")
 
     shutil.rmtree(seed_root, ignore_errors=True)
+    stub.shutdown()
 
     print(f"\n{passed}/{len(cases)} cases match")
     if failures:

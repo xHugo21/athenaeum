@@ -54,6 +54,9 @@ pub fn static_v() -> i64 {
 }
 
 pub fn now() -> i64 {
+    if let Some(pinned) = env::var("ATHENAEUM_NOW").ok().and_then(|v| v.parse().ok()) {
+        return pinned;
+    }
     std::time::SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_secs() as i64)

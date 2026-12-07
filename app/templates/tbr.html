@@ -35,7 +35,7 @@
 <div class="tbr-list">
   {% for b in books %}
   <div class="tbr-item">
-    <span class="idx num">{{ '%02d' % loop.index }}</span>
+    <span class="idx num">{{ '%02d' | format(loop.index) }}</span>
     <div>
       <div class="t">{{ b['title'] }}</div>
       {% if b['author'] %}<div class="a">{{ b['author'] }}</div>{% endif %}
