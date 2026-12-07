@@ -8,6 +8,6 @@ PRODUCT.md
 DESIGN.md
 *.db-*
 
-fixtures/migrations-local/
+tests/fixtures/migrations-local/
 /target
-fixtures/reading-local/
+tests/fixtures/reading-local/

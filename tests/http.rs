@@ -21,7 +21,6 @@ fn setup(password: &str, seed: impl FnOnce(&Connection)) -> (MutexGuard<'static,
     let path = dir.path().join("athenaeum.db");
     std::env::set_var("ATHENAEUM_DB", &path);
     std::env::set_var("ATHENAEUM_NOW", NOW.to_string());
-    std::env::set_var("ATHENAEUM_STATIC_V", "1700000000");
     std::env::set_var("ATHENAEUM_PASSWORD", password);
     std::env::set_var("ATHENAEUM_PLUGIN_TOKEN", "k3y");
     std::env::remove_var("ATHENAEUM_STUB_HTTP");
@@ -624,7 +623,7 @@ async fn plugin_import_writes_books_sessions_annotations_and_words() {
 async fn koreader_upload_imports_and_rejects_garbage() {
     let (_guard, _dir, router) = setup("", seed);
     let fixture: Value = serde_json::from_str(
-        &std::fs::read_to_string("fixtures/reading/koreader/basic.json").unwrap(),
+        &std::fs::read_to_string("tests/fixtures/reading/koreader/basic.json").unwrap(),
     )
     .unwrap();
     let data = base64::engine::general_purpose::STANDARD

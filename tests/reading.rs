@@ -17,7 +17,7 @@ use athenaeum::reading::{
 
 fn fixture(name: &str) -> Value {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("fixtures/reading")
+        .join("tests/fixtures/reading")
         .join(name);
     serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap()
 }
@@ -76,7 +76,7 @@ fn norm_matches_reference() {
 
 #[test]
 fn koreader_matches_reference() {
-    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("fixtures/reading/koreader");
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/reading/koreader");
     let mut checked = 0;
     for entry in fs::read_dir(dir).unwrap() {
         let path = entry.unwrap().path();
@@ -252,7 +252,7 @@ fn rebuild_matches_reference() {
 
 #[test]
 fn rebuild_real_database_matches_reference() {
-    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("fixtures/reading-local");
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/reading-local");
     if !dir.is_dir() {
         return;
     }

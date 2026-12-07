@@ -1,8 +1,8 @@
 .git/
 .gitignore
 target/
-fixtures/
 tests/
+docs/
 *.db
 *.db-shm
 *.db-wal

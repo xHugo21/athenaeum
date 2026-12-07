@@ -48,7 +48,7 @@ fn as_json(value: SqlValue) -> Value {
 fn case_dirs() -> Vec<PathBuf> {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let mut cases = Vec::new();
-    for dir in ["fixtures/migrations", "fixtures/migrations-local"] {
+    for dir in ["tests/fixtures/migrations", "tests/fixtures/migrations-local"] {
         let path = root.join(dir);
         if !path.is_dir() {
             continue;

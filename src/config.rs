@@ -34,23 +34,29 @@ pub fn plugin_token() -> String {
 }
 
 pub fn static_v() -> i64 {
-    if let Some(value) = env::var("ATHENAEUM_STATIC_V").ok().and_then(|v| v.parse().ok()) {
-        return value;
-    }
-    let mut newest = 0;
-    if let Ok(entries) = fs::read_dir(static_dir()) {
-        for entry in entries.flatten() {
-            let name = entry.file_name().to_string_lossy().to_string();
-            if name.ends_with(".css") || name.ends_with(".js") {
-                if let Ok(modified) = entry.metadata().and_then(|m| m.modified()) {
-                    if let Ok(epoch) = modified.duration_since(UNIX_EPOCH) {
-                        newest = newest.max(epoch.as_secs() as i64);
-                    }
-                }
-            }
+    static CACHE: std::sync::OnceLock<i64> = std::sync::OnceLock::new();
+    *CACHE.get_or_init(|| {
+        use sha2::{Digest, Sha256};
+        let mut files: Vec<(String, Vec<u8>)> = fs::read_dir(static_dir())
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|entry| entry.path())
+            .filter(|path| path.extension().is_some_and(|ext| ext == "css" || ext == "js"))
+            .filter_map(|path| {
+                let name = path.file_name()?.to_string_lossy().to_string();
+                Some((name, fs::read(&path).ok()?))
+            })
+            .collect();
+        files.sort();
+        let mut digest = Sha256::new();
+        for (name, bytes) in &files {
+            digest.update(name.as_bytes());
+            digest.update(bytes);
         }
-    }
-    newest
+        let hash = digest.finalize();
+        i64::from(u32::from_be_bytes([hash[0], hash[1], hash[2], hash[3]]))
+    })
 }
 
 pub fn today() -> chrono::NaiveDate {
