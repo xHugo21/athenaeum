@@ -8,6 +8,7 @@
     margin-top: 20px;
     border: 1px solid var(--line); border-radius: var(--r-lg);
     background: var(--surface); box-shadow: var(--shadow-1);
+    view-transition-name: flashcard;
   }
   .flashcard-front, .flashcard-back { grid-area: 1 / 1; min-height: 320px; }
   .flashcard-front {
@@ -38,6 +39,11 @@
   }
   .flashcard[data-flipped] .flashcard-back, .flashcard:not([data-flipped]) .flashcard-front { animation: card-in .18s ease; }
   @keyframes card-in { from { opacity: 0; transform: translateY(4px); } }
+  ::view-transition-old(flashcard) { animation: card-leave .2s ease both; mix-blend-mode: normal; }
+  ::view-transition-new(flashcard) { animation: card-swipe .26s ease both; mix-blend-mode: normal; }
+  ::view-transition-new(flashcard):only-child { animation: none; }
+  @keyframes card-leave { to { opacity: 0; transform: translateX(-16px); } }
+  @keyframes card-swipe { from { opacity: 0; transform: translateX(16px); } }
   @media (max-width: 640px) {
     .flashcard-front, .flashcard-back { min-height: 440px; }
     .flashcard-front { padding: 28px 20px; }
