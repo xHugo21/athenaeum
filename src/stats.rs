@@ -1,13 +1,9 @@
-use std::cmp::Ordering;
 use std::collections::{BTreeSet, HashMap, HashSet};
-use std::sync::Arc;
 
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, Uri};
 use axum::response::Html;
 use chrono::{Datelike, Duration, NaiveDate};
-use minijinja::value::{DynObject, Object, ObjectRepr};
-use minijinja::{Error, ErrorKind, State as TplState, Value};
 use serde::Serialize;
 use serde_json::{json, Value as Json};
 
@@ -351,10 +347,7 @@ fn build_stats(
         weeks.push((week, name));
     }
 
-    let label = |day: &str| match parse_day(day) {
-        Some(date) => format!("{} {}", date.day(), date.format("%b %Y")),
-        None => String::new(),
-    };
+    let label = |day: &str| parse_day(day).map(date_label).unwrap_or_default();
     Ok(json!({
         "totals": totals,
         "secs": secs,
@@ -428,7 +421,9 @@ struct Week {
 
 #[derive(Serialize)]
 struct Cell {
-    date: Value,
+    iso: String,
+    day: u32,
+    label: String,
     in_month: bool,
     seconds: i64,
     pages: i64,
@@ -529,7 +524,9 @@ fn build_calendar(
             let in_month = date.month() == first.month();
             let info = by_day.get(&date.format("%Y-%m-%d").to_string());
             cells.push(Cell {
-                date: PyDate::value(date),
+                iso: date.format("%Y-%m-%d").to_string(),
+                day: date.day(),
+                label: date_label(date),
                 in_month,
                 seconds: info.map_or(0, |info| info.seconds),
                 pages: info.map_or(0, |info| info.pages),
@@ -620,48 +617,12 @@ fn build_calendar(
     ))
 }
 
-#[derive(Debug)]
-struct PyDate(NaiveDate);
-
-impl PyDate {
-    fn value(date: NaiveDate) -> Value {
-        Value::from_object(Self(date))
-    }
-}
-
-impl Object for PyDate {
-    fn repr(self: &Arc<Self>) -> ObjectRepr {
-        ObjectRepr::Plain
-    }
-
-    fn get_value_by_str(self: &Arc<Self>, key: &str) -> Option<Value> {
-        match key {
-            "day" => Some(Value::from(self.0.day())),
-            "month" => Some(Value::from(self.0.month())),
-            "year" => Some(Value::from(self.0.year())),
-            _ => None,
-        }
-    }
-
-    fn call_method(
-        self: &Arc<Self>,
-        _state: &TplState,
-        method: &str,
-        _args: &[Value],
-    ) -> Result<Value, Error> {
-        match method {
-            "isoformat" => Ok(Value::from(self.0.format("%Y-%m-%d").to_string())),
-            _ => Err(Error::from(ErrorKind::UnknownMethod)),
-        }
-    }
-
-    fn custom_cmp(self: &Arc<Self>, other: &DynObject) -> Option<Ordering> {
-        Some(self.0.cmp(&other.downcast_ref::<Self>()?.0))
-    }
-}
-
 fn parse_day(day: &str) -> Option<NaiveDate> {
     NaiveDate::parse_from_str(day, "%Y-%m-%d").ok()
+}
+
+fn date_label(date: NaiveDate) -> String {
+    format!("{} {}", date.day(), date.format("%b %Y"))
 }
 
 fn last_day_of_month(day: NaiveDate) -> NaiveDate {
