@@ -1,0 +1,5 @@
+{
+ "case": "garbage",
+ "data_b64": "bm90IGEgZGF0YWJhc2UgYXQgYWxs",
+ "error": "Not a KOReader statistics database (no SQLite header)"
+}

@@ -1,0 +1,132 @@
+[
+ {
+  "case": "skim-gap",
+  "page_count": 100,
+  "sessions": [
+   [
+    1,
+    100,
+    1000
+   ],
+   [
+    3,
+    100,
+    2000
+   ],
+   [
+    5,
+    100,
+    3000
+   ]
+  ],
+  "expected": 5
+ },
+ {
+  "case": "jump",
+  "page_count": 100,
+  "sessions": [
+   [
+    1,
+    100,
+    1000
+   ],
+   [
+    30,
+    100,
+    2000
+   ]
+  ],
+  "expected": 2
+ },
+ {
+  "case": "rescale",
+  "page_count": 600,
+  "sessions": [
+   [
+    1,
+    300,
+    1000
+   ],
+   [
+    2,
+    300,
+    2000
+   ],
+   [
+    3,
+    300,
+    3000
+   ]
+  ],
+  "expected": 5
+ },
+ {
+  "case": "page-zero",
+  "page_count": 10,
+  "sessions": [
+   [
+    0,
+    1000,
+    1000
+   ]
+  ],
+  "expected": 0
+ },
+ {
+  "case": "over-page-count",
+  "page_count": 100,
+  "sessions": [
+   [
+    500,
+    100,
+    1000
+   ]
+  ],
+  "expected": 1
+ },
+ {
+  "case": "sp-zero",
+  "page_count": 100,
+  "sessions": [
+   [
+    2,
+    0,
+    1000
+   ],
+   [
+    4,
+    0,
+    2000
+   ]
+  ],
+  "expected": 4
+ },
+ {
+  "case": "empty",
+  "page_count": 100,
+  "sessions": [],
+  "expected": 0
+ },
+ {
+  "case": "unchanged-count",
+  "page_count": 100,
+  "sessions": [
+   [
+    1,
+    0,
+    1000
+   ],
+   [
+    50,
+    0,
+    2000
+   ],
+   [
+    51,
+    0,
+    3000
+   ]
+  ],
+  "expected": 3
+ }
+]

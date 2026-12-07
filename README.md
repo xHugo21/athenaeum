@@ -1,7 +1,7 @@
 <div align="center">
     <br/>
     <p>
-        <img width="120" title="Athenaeum" alt="athenaeum logo" src="assets/logo.png" />
+        <img width="120" title="Athenaeum" alt="athenaeum logo" src="docs/media/logo.png" />
         <h1>athenaeum</h1>
     </p>
     <p width="120">
@@ -11,9 +11,9 @@
 </div>
 
 <div align="center">
-  <a href="assets/demo.mp4"><img width="70%" alt="Walkthrough of athenaeum: filtering the library by label, the shelf of spines with one book turning to face the reader, the command palette jumping into a book with reading speed and time left, its highlights, the words list and a card marked learned, then reading statistics from the totals down to the time-of-day profile, and the calendar with a day picked out" src="assets/demo.gif" /></a>
-  <img width="1.5%" alt="" src="assets/divider.svg" />
-  <a href="assets/demo-mobile.mp4"><img width="21%" alt="The library, the carousel shelf, a book with reading speed and time left, the words list, a card flipped and swiped, the statistics page and the calendar at phone width, in dark mode" src="assets/demo-mobile.gif" /></a>
+  <a href="docs/media/demo.mp4"><img width="70%" alt="Walkthrough of athenaeum: filtering the library by label, the shelf of spines with one book turning to face the reader, the command palette jumping into a book with reading speed and time left, its highlights, the words list and a card marked learned, then reading statistics from the totals down to the time-of-day profile, and the calendar with a day picked out" src="docs/media/demo.gif" /></a>
+  <img width="1.5%" alt="" src="docs/media/divider.svg" />
+  <a href="docs/media/demo-mobile.mp4"><img width="21%" alt="The library, the carousel shelf, a book with reading speed and time left, the words list, a card flipped and swiped, the statistics page and the calendar at phone width, in dark mode" src="docs/media/demo-mobile.gif" /></a>
 </div>
 
 ## Features
@@ -37,11 +37,10 @@
 ## Run locally
 
 ```sh
-uv sync
-uv run uvicorn app.main:app --host 0.0.0.0 --port <port>
+cargo run --release
 ```
 
-Accessible through http://localhost:<port>
+Accessible through http://localhost:8000, or `ATHENAEUM_PORT=<port>` to move it.
 
 Pages read only counts books with a print page or ISBN page count. Print page counts are fetched from Open Library when a book is added or its ISBN is edited. For books already in the database, set **Print pages** from the book's edit form; a manual value overrides the ISBN one, and clearing it falls back to the ISBN value when there is one.
 

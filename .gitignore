@@ -1,11 +1,13 @@
-__pycache__/
 *.db
 *.sqlite3*
-.venv/
 covers/
-seed.py
+/seed.py
 
 .impeccable/
 PRODUCT.md
 DESIGN.md
 *.db-*
+
+tests/fixtures/migrations-local/
+/target
+tests/fixtures/reading-local/

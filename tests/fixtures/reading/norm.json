@@ -1,0 +1,42 @@
+[
+ {
+  "input": "",
+  "expected": ""
+ },
+ {
+  "input": "  Hello, World! ",
+  "expected": "helloworld"
+ },
+ {
+  "input": "Cien a\u00f1os",
+  "expected": "cienaos"
+ },
+ {
+  "input": "Kafka on the Shore",
+  "expected": "kafkaontheshore"
+ },
+ {
+  "input": "\u00c9T\u00c9",
+  "expected": "t"
+ },
+ {
+  "input": "a-b_c",
+  "expected": "abc"
+ },
+ {
+  "input": "\u0130stanbul",
+  "expected": "istanbul"
+ },
+ {
+  "input": "  the   HOBBIT ",
+  "expected": "thehobbit"
+ },
+ {
+  "input": "\u00d1and\u00fa",
+  "expected": "and"
+ },
+ {
+  "input": "x1y2",
+  "expected": "x1y2"
+ }
+]

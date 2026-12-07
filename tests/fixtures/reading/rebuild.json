@@ -1,0 +1,290 @@
+[
+ {
+  "case": "two-books",
+  "books": [
+   [
+    1,
+    300,
+    0
+   ],
+   [
+    2,
+    100,
+    50
+   ],
+   [
+    3,
+    null,
+    10
+   ]
+  ],
+  "sessions": [
+   [
+    1,
+    1,
+    1700000000,
+    600,
+    300
+   ],
+   [
+    1,
+    2,
+    1700000600,
+    300,
+    300
+   ],
+   [
+    1,
+    5,
+    1700100000,
+    900,
+    300
+   ],
+   [
+    2,
+    3,
+    1700000000,
+    120,
+    100
+   ],
+   [
+    3,
+    1,
+    1700100000,
+    60,
+    0
+   ]
+  ],
+  "expected": {
+   "days": [
+    {
+     "day": "2023-11-14",
+     "seconds": 1020,
+     "pages": 3
+    },
+    {
+     "day": "2023-11-16",
+     "seconds": 960,
+     "pages": 2
+    }
+   ],
+   "book_days": [
+    {
+     "book_id": 1,
+     "day": "2023-11-14",
+     "seconds": 900,
+     "pages": 2
+    },
+    {
+     "book_id": 1,
+     "day": "2023-11-16",
+     "seconds": 900,
+     "pages": 1
+    },
+    {
+     "book_id": 2,
+     "day": "2023-11-14",
+     "seconds": 120,
+     "pages": 1
+    },
+    {
+     "book_id": 3,
+     "day": "2023-11-16",
+     "seconds": 60,
+     "pages": 1
+    }
+   ],
+   "hours": [
+    {
+     "hour": 2,
+     "seconds": 960
+    },
+    {
+     "hour": 22,
+     "seconds": 1020
+    }
+   ],
+   "books": [
+    {
+     "id": 1,
+     "pages_read": 5
+    },
+    {
+     "id": 2,
+     "pages_read": 50
+    },
+    {
+     "id": 3,
+     "pages_read": 10
+    }
+   ]
+  }
+ },
+ {
+  "case": "skim-and-jump",
+  "books": [
+   [
+    1,
+    100,
+    0
+   ]
+  ],
+  "sessions": [
+   [
+    1,
+    1,
+    1700000000,
+    60,
+    100
+   ],
+   [
+    1,
+    4,
+    1700000060,
+    60,
+    100
+   ],
+   [
+    1,
+    50,
+    1700000120,
+    60,
+    100
+   ]
+  ],
+  "expected": {
+   "days": [
+    {
+     "day": "2023-11-14",
+     "seconds": 180,
+     "pages": 3
+    }
+   ],
+   "book_days": [
+    {
+     "book_id": 1,
+     "day": "2023-11-14",
+     "seconds": 180,
+     "pages": 3
+    }
+   ],
+   "hours": [
+    {
+     "hour": 22,
+     "seconds": 180
+    }
+   ],
+   "books": [
+    {
+     "id": 1,
+     "pages_read": 5
+    }
+   ]
+  }
+ },
+ {
+  "case": "keep-existing-pages",
+  "books": [
+   [
+    1,
+    100,
+    60
+   ],
+   [
+    2,
+    0,
+    7
+   ]
+  ],
+  "sessions": [
+   [
+    1,
+    10,
+    1700000000,
+    60,
+    100
+   ]
+  ],
+  "expected": {
+   "days": [
+    {
+     "day": "2023-11-14",
+     "seconds": 60,
+     "pages": 1
+    }
+   ],
+   "book_days": [
+    {
+     "book_id": 1,
+     "day": "2023-11-14",
+     "seconds": 60,
+     "pages": 1
+    }
+   ],
+   "hours": [
+    {
+     "hour": 22,
+     "seconds": 60
+    }
+   ],
+   "books": [
+    {
+     "id": 1,
+     "pages_read": 60
+    },
+    {
+     "id": 2,
+     "pages_read": 7
+    }
+   ]
+  }
+ },
+ {
+  "case": "no-books-with-pages",
+  "books": [
+   [
+    1,
+    null,
+    0
+   ]
+  ],
+  "sessions": [
+   [
+    1,
+    4,
+    1700000000,
+    60,
+    200
+   ]
+  ],
+  "expected": {
+   "days": [
+    {
+     "day": "2023-11-14",
+     "seconds": 60,
+     "pages": 1
+    }
+   ],
+   "book_days": [
+    {
+     "book_id": 1,
+     "day": "2023-11-14",
+     "seconds": 60,
+     "pages": 1
+    }
+   ],
+   "hours": [
+    {
+     "hour": 22,
+     "seconds": 60
+    }
+   ],
+   "books": [
+    {
+     "id": 1,
+     "pages_read": 0
+    }
+   ]
+  }
+ }
+]
