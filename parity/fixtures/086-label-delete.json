@@ -1,0 +1,227 @@
+{
+ "case": "label-delete",
+ "request": {
+  "method": "POST",
+  "path": "/labels/2/delete",
+  "data": {
+   "next": "/"
+  },
+  "json": null,
+  "files": null,
+  "headers": null,
+  "auth": true,
+  "repeat": 1
+ },
+ "responses": [
+  {
+   "status": 303,
+   "content_type": "",
+   "location": "/",
+   "cache_control": null,
+   "content_disposition": null,
+   "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "body_size": 0
+  }
+ ],
+ "db": {
+  "annotations": {
+   "rows": 4,
+   "sha256": "087f41d2c7981a78243945d8c36cf139bc47abd36ed99a95ac95cc5942c5998b"
+  },
+  "book_days": {
+   "rows": 5,
+   "sha256": "d98206cd10160b6f420420c174e9000564cd3117d4a7f43796d70630ab300e1f"
+  },
+  "book_labels": {
+   "rows": 2,
+   "sha256": "9f0e14d30f34aaa164de0d24b45f3b435ef895af25ba0cd55334ffa11cfe3d20"
+  },
+  "books": {
+   "rows": 6,
+   "sha256": "6a8bc6a994a773b5df475762b2a0c605616b31ed82c582cb82259db58bd984ea"
+  },
+  "days": {
+   "rows": 2,
+   "sha256": "9be1b14419f04102728d140d2dae6e899df5dedfca4d46b84e120c158718bd61"
+  },
+  "hours": {
+   "rows": 6,
+   "sha256": "8c9c6c5308b3973e2a7fa24f058552efbc49d66060170c1c155951bdc6771a26"
+  },
+  "labels": {
+   "rows": 1,
+   "sha256": "d5f56658c4076ec8116f50244ee5096e0e2addb4101ccceb2ce7c150cd9546d5"
+  },
+  "sessions": {
+   "rows": 9,
+   "sha256": "df59b926bb1779e25265e6bf57cb1910607c470b22a160600f0aaf5fc87c80b5"
+  },
+  "tbr": {
+   "rows": 2,
+   "sha256": "15cced2ea80791c5c5faa4b6650b54227cbc2ec053fc9234698f01f1ba3c6bbe"
+  },
+  "vocabulary": {
+   "rows": 2,
+   "sha256": "d07a056590c1662ee344656c5f5ee3cb583c1e9c53ba450fdbc7e489d0f51349"
+  }
+ },
+ "db_user_version": 1,
+ "db_diff": {
+  "book_labels": [
+   {
+    "book_id": 1,
+    "label_id": 1
+   },
+   {
+    "book_id": 2,
+    "label_id": 1
+   }
+  ],
+  "books": [
+   {
+    "id": 1,
+    "title": "The Left Hand of Darkness",
+    "author": "Ursula K. Le Guin",
+    "isbn": "9780441478125",
+    "source": "Open Library",
+    "md5": null,
+    "koreader_ignored": 0,
+    "total_seconds": 0,
+    "pages_read": 304,
+    "total_pages": 304,
+    "print_pages": 304,
+    "isbn_pages": null,
+    "last_read_at": null,
+    "rating": 4.5,
+    "review": "A bleak, generous book.",
+    "cover_failed": 0,
+    "cover_custom": 0,
+    "spine_bg": "#5a2829",
+    "spine_fg": "#f4f2ed",
+    "status": "finished",
+    "added_at": 1762041600
+   },
+   {
+    "id": 2,
+    "title": "Piranesi",
+    "author": "Susanna Clarke",
+    "isbn": "9781635575637",
+    "source": null,
+    "md5": null,
+    "koreader_ignored": 0,
+    "total_seconds": 0,
+    "pages_read": 245,
+    "total_pages": 245,
+    "print_pages": null,
+    "isbn_pages": null,
+    "last_read_at": null,
+    "rating": null,
+    "review": null,
+    "cover_failed": 0,
+    "cover_custom": 0,
+    "spine_bg": null,
+    "spine_fg": null,
+    "status": "reading",
+    "added_at": 1762041600
+   },
+   {
+    "id": 3,
+    "title": "Ficciones",
+    "author": "Jorge Luis Borges",
+    "isbn": null,
+    "source": null,
+    "md5": null,
+    "koreader_ignored": 0,
+    "total_seconds": 0,
+    "pages_read": 0,
+    "total_pages": null,
+    "print_pages": null,
+    "isbn_pages": null,
+    "last_read_at": null,
+    "rating": null,
+    "review": null,
+    "cover_failed": 0,
+    "cover_custom": 0,
+    "spine_bg": null,
+    "spine_fg": null,
+    "status": "reading",
+    "added_at": 1762041600
+   },
+   {
+    "id": 4,
+    "title": "The Road",
+    "author": "Cormac McCarthy",
+    "isbn": "9780307387899",
+    "source": null,
+    "md5": null,
+    "koreader_ignored": 0,
+    "total_seconds": 0,
+    "pages_read": 287,
+    "total_pages": 287,
+    "print_pages": null,
+    "isbn_pages": null,
+    "last_read_at": null,
+    "rating": 2.0,
+    "review": null,
+    "cover_failed": 0,
+    "cover_custom": 0,
+    "spine_bg": null,
+    "spine_fg": null,
+    "status": "abandoned",
+    "added_at": 1762041600
+   },
+   {
+    "id": 5,
+    "title": "Essays",
+    "author": "Michel de Montaigne",
+    "isbn": null,
+    "source": null,
+    "md5": null,
+    "koreader_ignored": 0,
+    "total_seconds": 0,
+    "pages_read": 0,
+    "total_pages": null,
+    "print_pages": null,
+    "isbn_pages": null,
+    "last_read_at": null,
+    "rating": null,
+    "review": null,
+    "cover_failed": 0,
+    "cover_custom": 0,
+    "spine_bg": "#c8c8c0",
+    "spine_fg": "#1c1c1e",
+    "status": "finished",
+    "added_at": 1762041600
+   },
+   {
+    "id": 6,
+    "title": "Solaris",
+    "author": "Stanisław Lem",
+    "isbn": "9780156027601",
+    "source": "Google Books",
+    "md5": null,
+    "koreader_ignored": 0,
+    "total_seconds": 0,
+    "pages_read": 204,
+    "total_pages": 204,
+    "print_pages": null,
+    "isbn_pages": null,
+    "last_read_at": null,
+    "rating": null,
+    "review": null,
+    "cover_failed": 0,
+    "cover_custom": 0,
+    "spine_bg": null,
+    "spine_fg": null,
+    "status": "reading",
+    "added_at": 1762041600
+   }
+  ],
+  "labels": [
+   {
+    "id": 1,
+    "name": "sci-fi"
+   }
+  ]
+ }
+}

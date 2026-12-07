@@ -9,3 +9,6 @@ seed.py
 PRODUCT.md
 DESIGN.md
 *.db-*
+
+parity/.work/
+parity/fixtures-prod/

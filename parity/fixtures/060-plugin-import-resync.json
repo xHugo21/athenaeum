@@ -1,0 +1,539 @@
+{
+ "case": "plugin-import-resync",
+ "request": {
+  "method": "POST",
+  "path": "/api/plugin/import",
+  "data": null,
+  "json": {
+   "version": "0.3.4",
+   "books": [
+    {
+     "id": 1,
+     "title": "Moby Dick",
+     "authors": "Herman Melville",
+     "pages": 720,
+     "total_read_time": 5400,
+     "total_read_pages": 120,
+     "last_open": 1700086400,
+     "md5": "ffffffffffffffffffffffffffffffff"
+    }
+   ],
+   "stats": [
+    {
+     "book_md5": "ffffffffffffffffffffffffffffffff",
+     "page": 3,
+     "start_time": 1700000000,
+     "duration": 600,
+     "total_pages": 720
+    },
+    {
+     "book_md5": "ffffffffffffffffffffffffffffffff",
+     "page": 4,
+     "start_time": 1700086400,
+     "duration": 900,
+     "total_pages": 720
+    }
+   ],
+   "annotations": {
+    "ffffffffffffffffffffffffffffffff": [
+     {
+      "datetime": "2024-01-05T10:00:00",
+      "page": 42,
+      "pageno": 42,
+      "total_pages": 720,
+      "text": "Call me Ishmael.",
+      "chapter": "Loomings",
+      "drawer": "lighten",
+      "type": "highlight"
+     },
+     {
+      "datetime": "2024-01-07T09:00:00",
+      "page": 100,
+      "pageno": 100,
+      "total_pages": 720,
+      "text": "in Loomings",
+      "chapter": "Loomings",
+      "type": "bookmark"
+     }
+    ]
+   }
+  },
+  "files": null,
+  "headers": {
+   "X-API-Key": "k3y"
+  },
+  "auth": false,
+  "repeat": 2
+ },
+ "responses": [
+  {
+   "status": 200,
+   "content_type": "application/json",
+   "location": null,
+   "cache_control": null,
+   "content_disposition": null,
+   "body": "{\"message\":\"Upload successful\",\"created\":1}"
+  },
+  {
+   "status": 200,
+   "content_type": "application/json",
+   "location": null,
+   "cache_control": null,
+   "content_disposition": null,
+   "body": "{\"message\":\"Upload successful\",\"created\":0}"
+  }
+ ],
+ "db": {
+  "annotations": {
+   "rows": 6,
+   "sha256": "5fd1661871f3330c6986ef498fb8769f6c3a97fc0dd435d5a26068bc61a74372"
+  },
+  "book_days": {
+   "rows": 7,
+   "sha256": "cc01ea90df7157d6b52551f19a6d0dc38453184c68e5dbcfe777feef9d41fc50"
+  },
+  "book_labels": {
+   "rows": 3,
+   "sha256": "631943761b388d9f4230eb70d087e33f4d5371615f9bfbbb227b926f0b2cdd0e"
+  },
+  "books": {
+   "rows": 7,
+   "sha256": "0896bd418bf51a3df6f54246f9bd929d6f053475086be54225ed5e4fbe5f11d5"
+  },
+  "days": {
+   "rows": 4,
+   "sha256": "4a6ea28a320dcd26da8dd55eefce93e51149f7862c6946fcfcad2309e8fb4a0c"
+  },
+  "hours": {
+   "rows": 6,
+   "sha256": "93b6f1ff57005b166627b7c5c7ed049f9c4f7b0dcb5301b0c9f583cb6bde5e2c"
+  },
+  "labels": {
+   "rows": 2,
+   "sha256": "99ca09fb71994feddb1692bdaa8f3c4af8bd9ca14c2c57ac26154819d1e4ebc9"
+  },
+  "sessions": {
+   "rows": 11,
+   "sha256": "8279449635cfd71dc0146c6bb548095ffcbd490a03eb63b6edb6852d10e72454"
+  },
+  "tbr": {
+   "rows": 2,
+   "sha256": "15cced2ea80791c5c5faa4b6650b54227cbc2ec053fc9234698f01f1ba3c6bbe"
+  },
+  "vocabulary": {
+   "rows": 2,
+   "sha256": "d07a056590c1662ee344656c5f5ee3cb583c1e9c53ba450fdbc7e489d0f51349"
+  }
+ },
+ "db_user_version": 1,
+ "db_diff": {
+  "annotations": [
+   {
+    "book_id": 6,
+    "datetime": "2025-12-30T10:00:00",
+    "page_ref": "7",
+    "type": "highlight",
+    "text": "The ocean is a mirror.",
+    "note": "First contact.",
+    "chapter": "The Visitors",
+    "pageno": 7,
+    "total_pages": 204,
+    "color": "yellow"
+   },
+   {
+    "book_id": 6,
+    "datetime": "2025-12-30T11:00:00",
+    "page_ref": "8",
+    "type": "highlight",
+    "text": "We need no other worlds.",
+    "note": null,
+    "chapter": "The Visitors",
+    "pageno": 8,
+    "total_pages": 204,
+    "color": null
+   },
+   {
+    "book_id": 6,
+    "datetime": "2025-12-31T09:00:00",
+    "page_ref": "9",
+    "type": "bookmark",
+    "text": null,
+    "note": null,
+    "chapter": "The Visitors",
+    "pageno": 9,
+    "total_pages": 204,
+    "color": "blue"
+   },
+   {
+    "book_id": 2,
+    "datetime": "2025-12-31T09:30:00",
+    "page_ref": "12",
+    "type": "note",
+    "text": "Borrowed horror.",
+    "note": null,
+    "chapter": null,
+    "pageno": 12,
+    "total_pages": 245,
+    "color": null
+   },
+   {
+    "book_id": 7,
+    "datetime": "2024-01-05T10:00:00",
+    "page_ref": "42",
+    "type": "highlight",
+    "text": "Call me Ishmael.",
+    "note": null,
+    "chapter": "Loomings",
+    "pageno": 42,
+    "total_pages": 720,
+    "color": null
+   },
+   {
+    "book_id": 7,
+    "datetime": "2024-01-07T09:00:00",
+    "page_ref": "100",
+    "type": "bookmark",
+    "text": "in Loomings",
+    "note": null,
+    "chapter": "Loomings",
+    "pageno": 100,
+    "total_pages": 720,
+    "color": null
+   }
+  ],
+  "book_days": [
+   {
+    "book_id": 1,
+    "day": "2025-12-30",
+    "seconds": 600,
+    "pages": 1
+   },
+   {
+    "book_id": 2,
+    "day": "2025-12-30",
+    "seconds": 2700,
+    "pages": 3
+   },
+   {
+    "book_id": 2,
+    "day": "2026-01-01",
+    "seconds": 1200,
+    "pages": 2
+   },
+   {
+    "book_id": 4,
+    "day": "2025-12-30",
+    "seconds": 1200,
+    "pages": 1
+   },
+   {
+    "book_id": 6,
+    "day": "2025-12-30",
+    "seconds": 3000,
+    "pages": 2
+   },
+   {
+    "book_id": 7,
+    "day": "2023-11-14",
+    "seconds": 600,
+    "pages": 1
+   },
+   {
+    "book_id": 7,
+    "day": "2023-11-15",
+    "seconds": 900,
+    "pages": 1
+   }
+  ],
+  "books": [
+   {
+    "id": 1,
+    "title": "The Left Hand of Darkness",
+    "author": "Ursula K. Le Guin",
+    "isbn": "9780441478125",
+    "source": "Open Library",
+    "md5": null,
+    "koreader_ignored": 0,
+    "total_seconds": 0,
+    "pages_read": 304,
+    "total_pages": 304,
+    "print_pages": 304,
+    "isbn_pages": null,
+    "last_read_at": null,
+    "rating": 4.5,
+    "review": "A bleak, generous book.",
+    "cover_failed": 0,
+    "cover_custom": 0,
+    "spine_bg": "#5a2829",
+    "spine_fg": "#f4f2ed",
+    "status": "finished",
+    "added_at": 1762041600
+   },
+   {
+    "id": 2,
+    "title": "Piranesi",
+    "author": "Susanna Clarke",
+    "isbn": "9781635575637",
+    "source": null,
+    "md5": null,
+    "koreader_ignored": 0,
+    "total_seconds": 0,
+    "pages_read": 245,
+    "total_pages": 245,
+    "print_pages": null,
+    "isbn_pages": null,
+    "last_read_at": null,
+    "rating": null,
+    "review": null,
+    "cover_failed": 0,
+    "cover_custom": 0,
+    "spine_bg": null,
+    "spine_fg": null,
+    "status": "finished",
+    "added_at": 1762041600
+   },
+   {
+    "id": 3,
+    "title": "Ficciones",
+    "author": "Jorge Luis Borges",
+    "isbn": null,
+    "source": null,
+    "md5": null,
+    "koreader_ignored": 0,
+    "total_seconds": 0,
+    "pages_read": 0,
+    "total_pages": null,
+    "print_pages": null,
+    "isbn_pages": null,
+    "last_read_at": null,
+    "rating": null,
+    "review": null,
+    "cover_failed": 0,
+    "cover_custom": 0,
+    "spine_bg": null,
+    "spine_fg": null,
+    "status": "reading",
+    "added_at": 1762041600
+   },
+   {
+    "id": 4,
+    "title": "The Road",
+    "author": "Cormac McCarthy",
+    "isbn": "9780307387899",
+    "source": null,
+    "md5": null,
+    "koreader_ignored": 0,
+    "total_seconds": 0,
+    "pages_read": 287,
+    "total_pages": 287,
+    "print_pages": null,
+    "isbn_pages": null,
+    "last_read_at": null,
+    "rating": 2.0,
+    "review": null,
+    "cover_failed": 0,
+    "cover_custom": 0,
+    "spine_bg": null,
+    "spine_fg": null,
+    "status": "abandoned",
+    "added_at": 1762041600
+   },
+   {
+    "id": 5,
+    "title": "Essays",
+    "author": "Michel de Montaigne",
+    "isbn": null,
+    "source": null,
+    "md5": null,
+    "koreader_ignored": 0,
+    "total_seconds": 0,
+    "pages_read": 0,
+    "total_pages": null,
+    "print_pages": null,
+    "isbn_pages": null,
+    "last_read_at": null,
+    "rating": null,
+    "review": null,
+    "cover_failed": 0,
+    "cover_custom": 0,
+    "spine_bg": "#c8c8c0",
+    "spine_fg": "#1c1c1e",
+    "status": "finished",
+    "added_at": 1762041600
+   },
+   {
+    "id": 6,
+    "title": "Solaris",
+    "author": "Stanisław Lem",
+    "isbn": "9780156027601",
+    "source": "Google Books",
+    "md5": null,
+    "koreader_ignored": 0,
+    "total_seconds": 0,
+    "pages_read": 204,
+    "total_pages": 204,
+    "print_pages": null,
+    "isbn_pages": null,
+    "last_read_at": null,
+    "rating": null,
+    "review": null,
+    "cover_failed": 0,
+    "cover_custom": 0,
+    "spine_bg": null,
+    "spine_fg": null,
+    "status": "finished",
+    "added_at": 1762041600
+   },
+   {
+    "id": 7,
+    "title": "Moby Dick",
+    "author": "Herman Melville",
+    "isbn": null,
+    "source": null,
+    "md5": "ffffffffffffffffffffffffffffffff",
+    "koreader_ignored": 0,
+    "total_seconds": 5400,
+    "pages_read": 120,
+    "total_pages": 720,
+    "print_pages": null,
+    "isbn_pages": null,
+    "last_read_at": 1700086400,
+    "rating": null,
+    "review": null,
+    "cover_failed": 0,
+    "cover_custom": 0,
+    "spine_bg": null,
+    "spine_fg": null,
+    "status": "reading",
+    "added_at": 1767225600
+   }
+  ],
+  "days": [
+   {
+    "day": "2023-11-14",
+    "seconds": 600,
+    "pages": 1
+   },
+   {
+    "day": "2023-11-15",
+    "seconds": 900,
+    "pages": 1
+   },
+   {
+    "day": "2025-12-30",
+    "seconds": 7500,
+    "pages": 7
+   },
+   {
+    "day": "2026-01-01",
+    "seconds": 1200,
+    "pages": 2
+   }
+  ],
+  "hours": [
+   {
+    "hour": 0,
+    "seconds": 600
+   },
+   {
+    "hour": 1,
+    "seconds": 1200
+   },
+   {
+    "hour": 8,
+    "seconds": 1200
+   },
+   {
+    "hour": 9,
+    "seconds": 1800
+   },
+   {
+    "hour": 10,
+    "seconds": 900
+   },
+   {
+    "hour": 22,
+    "seconds": 4500
+   }
+  ],
+  "sessions": [
+   {
+    "book_id": 1,
+    "page": 100,
+    "start_time": 1767052800,
+    "duration": 600,
+    "total_pages": 304
+   },
+   {
+    "book_id": 2,
+    "page": 12,
+    "start_time": 1767085200,
+    "duration": 900,
+    "total_pages": 245
+   },
+   {
+    "book_id": 2,
+    "page": 13,
+    "start_time": 1767087000,
+    "duration": 900,
+    "total_pages": 245
+   },
+   {
+    "book_id": 2,
+    "page": 14,
+    "start_time": 1767088800,
+    "duration": 900,
+    "total_pages": 245
+   },
+   {
+    "book_id": 4,
+    "page": 40,
+    "start_time": 1767081600,
+    "duration": 1200,
+    "total_pages": 287
+   },
+   {
+    "book_id": 6,
+    "page": 7,
+    "start_time": 1767132000,
+    "duration": 1500,
+    "total_pages": 204
+   },
+   {
+    "book_id": 6,
+    "page": 8,
+    "start_time": 1767132900,
+    "duration": 1500,
+    "total_pages": 204
+   },
+   {
+    "book_id": 2,
+    "page": 15,
+    "start_time": 1767229200,
+    "duration": 600,
+    "total_pages": 245
+   },
+   {
+    "book_id": 2,
+    "page": 16,
+    "start_time": 1767230100,
+    "duration": 600,
+    "total_pages": 245
+   },
+   {
+    "book_id": 7,
+    "page": 3,
+    "start_time": 1700000000,
+    "duration": 600,
+    "total_pages": 720
+   },
+   {
+    "book_id": 7,
+    "page": 4,
+    "start_time": 1700086400,
+    "duration": 900,
+    "total_pages": 720
+   }
+  ]
+ }
+}

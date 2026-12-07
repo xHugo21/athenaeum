@@ -1,0 +1,208 @@
+{
+ "case": "static-css",
+ "request": {
+  "method": "GET",
+  "path": "/static/app.css",
+  "data": null,
+  "json": null,
+  "files": null,
+  "headers": null,
+  "auth": false,
+  "repeat": 1
+ },
+ "responses": [
+  {
+   "status": 200,
+   "content_type": "text/css; charset=utf-8",
+   "location": null,
+   "cache_control": "public, max-age=31536000, immutable",
+   "content_disposition": null,
+   "body": "  @font-face { font-family: Geist; font-style: normal; font-weight: 100 900; font-display: swap;\n    src: url(\"/static/fonts/geist-latin.woff2?v=1\") format(\"woff2\");\n    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }\n  @font-face { font-family: Geist; font-style: normal; font-weight: 100 900; font-display: swap;\n    src: url(\"/static/fonts/geist-latin-ext.woff2?v=1\") format(\"woff2\");\n    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }\n  @font-face { font-family: \"Geist Mono\"; font-style: normal; font-weight: 400 600; font-display: swap;\n    src: url(\"/static/fonts/geist-mono-latin.woff2?v=1\") format(\"woff2\");\n    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }\n  @font-face { font-family: \"Geist Mono\"; font-style: normal; font-weight: 400 600; font-display: swap;\n    src: url(\"/static/fonts/geist-mono-latin-ext.woff2?v=1\") format(\"woff2\");\n    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }\n  @font-face { font-family: Newsreader; font-style: normal; font-weight: 400; font-display: swap;\n    src: url(\"/static/fonts/newsreader-latin.woff2?v=1\") format(\"woff2\");\n    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }\n  @font-face { font-family: Newsreader; font-style: normal; font-weight: 400; font-display: swap;\n    src: url(\"/static/fonts/newsreader-latin-ext.woff2?v=1\") format(\"woff2\");\n    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }\n\n  :root {\n    color-scheme: light;\n    --bg: light-dark(#ffffff, #0d0d0f);\n    --surface: light-dark(#ffffff, #141417);\n    --surface-2: light-dark(#f6f6f7, #1a1a1e);\n    --surface-3: light-dark(#efeff1, #232329);\n    --text: light-dark(#111113, #ededf0);\n    --text-2: light-dark(#57575f, #b4b4bd);\n    --muted: light-dark(#6b6b74, #8f8f99);\n    --line: light-dark(#e6e6e9, #26262c);\n    --line-2: light-dark(#d3d3d9, #35353d);\n    --accent: light-dark(#e0562e, #ff7f50);\n    --accent-strong: light-dark(#bf4218, #ff8a5c);\n    --on-accent: light-dark(#ffffff, #1a0a04);\n    --accent-soft: light-dark(#fdf0eb, #2a1610);\n    --accent-line: light-dark(#f4d5c9, #4a2518);\n    --ok: light-dark(#126c39, #5fd08b);\n    --danger: light-dark(#b42318, #ff6f61);\n    --danger-soft: light-dark(#fef3f2, #2b1311);\n    --shadow-1: 0 1px 2px light-dark(rgba(17, 17, 19, .07), rgba(0, 0, 0, .5));\n    --shadow-2: 0 10px 28px -14px light-dark(rgba(17, 17, 19, .28), rgba(0, 0, 0, .75));\n    --r-sm: 6px;\n    --r: 8px;\n    --r-lg: 12px;\n  }\n  @media (prefers-color-scheme: dark) {\n    :root:not([data-theme=\"light\"]) {\n      color-scheme: dark;\n      --shadow-2: 0 12px 34px -14px rgba(0, 0, 0, .75);\n    }\n  }\n  html[data-theme=\"dark\"] {\n    color-scheme: dark;\n    --shadow-2: 0 12px 34px -14px rgba(0, 0, 0, .75);\n  }\n\n  * { box-sizing: border-box; margin: 0; }\n  [hidden] { display: none !important; }\n  html { -webkit-text-size-adjust: 100%; }\n  body {\n    font-family: Geist, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif;\n    background: var(--bg);\n    color: var(--text);\n    font-size: 14px;\n    line-height: 1.5;\n    -webkit-font-smoothing: antialiased;\n    text-rendering: optimizeLegibility;\n    min-height: 100vh;\n    display: flex;\n    flex-direction: column;\n  }\n  ::selection { background: color-mix(in srgb, var(--accent) 26%, transparent); }\n  html { caret-color: var(--accent); scrollbar-color: var(--line-2) transparent; scrollbar-width: thin; }\n  ::-webkit-scrollbar { width: 10px; height: 10px; }\n  ::-webkit-scrollbar-thumb { background: var(--line-2); border-radius: 10px; border: 3px solid var(--bg); }\n  ::-webkit-scrollbar-thumb:hover { background: var(--muted); }\n  a { color: var(--accent-strong); text-decoration: none; }\n  a:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }\n  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }\n  h1, h2, h3 { font-weight: 600; letter-spacing: -.018em; line-height: 1.25; }\n  h1 { font-size: 24px; }\n  h2 { font-size: 15px; }\n  h3 { font-size: 13px; }\n  p { text-wrap: pretty; }\n  img { display: block; max-width: 100%; }\n  .icon { width: 16px; height: 16px; flex: 0 0 auto; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }\n  .icon-sm { width: 14px; height: 14px; }\n  .num { font-family: \"Geist Mono\", ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }\n  .label {\n    font-size: 11px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase;\n    color: var(--muted);\n  }\n  .warn { position: relative; display: inline-flex; vertical-align: middle; margin-left: 4px; }\n  .warn summary { display: inline-flex; list-style: none; cursor: pointer; color: var(--muted); }\n  .warn summary::-webkit-details-marker { display: none; }\n  .warn summary:hover, .warn[open] summary { color: var(--accent-strong); }\n  .warn summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }\n  .warn-pop {\n    position: absolute; z-index: 20; top: calc(100% + 6px); left: 0;\n    width: min(320px, 80vw); padding: 10px 12px;\n    background: var(--surface); border: 1px solid var(--line); border-radius: var(--r);\n    box-shadow: var(--shadow-1); font-size: 12px; font-weight: 400; letter-spacing: 0;\n    text-transform: none; color: var(--text-2); line-height: 1.45;\n  }\n  .warn-pop strong { display: block; color: var(--text); font-weight: 500; }\n  .warn-pop ul { margin: 6px 0 0; padding-left: 16px; }\n  .warn-pop li { margin: 2px 0; }\n  .warn-pop a { color: var(--text); }\n  .warn-pop a:hover { color: var(--accent-strong); }\n  .warn-pop .why { color: var(--muted); }\n  .warn-pop .fine { margin: 8px 0 0; color: var(--muted); }\n  @media (max-width: 640px) {\n    .warn-pop { position: fixed; left: 12px; right: 12px; bottom: 12px; top: auto; width: auto; z-index: 100; }\n  }\n  .muted { color: var(--muted); }\n  .sr-only {\n    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;\n    overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;\n  }\n  .skip {\n    position: absolute; left: 12px; top: -40px; z-index: 50;\n    background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm);\n    padding: 6px 10px; font-size: 13px;\n  }\n  .skip:focus { top: 12px; }\n  .file-btn:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }\n\n  .topbar {\n    position: sticky; top: 0; z-index: 30;\n    height: 56px; display: flex; align-items: center; gap: 28px;\n    padding: 0 max(20px, calc((100vw - 1360px) / 2));\n    background: var(--bg);\n    border-bottom: 1px solid var(--line);\n  }\n  .wordmark { font-size: 15px; font-weight: 600; letter-spacing: -.02em; color: var(--text); }\n  .wordmark:hover { text-decoration: none; }\n  .wordmark b { color: var(--accent); font-weight: 600; }\n  .topnav { display: flex; gap: 22px; font-size: 13px; }\n  .topnav a { color: var(--muted); }\n  .topnav a:hover { color: var(--text); text-decoration: none; }\n  .topnav a[aria-current=\"page\"] { color: var(--text); font-weight: 500; }\n  .topbar .end { margin-left: auto; display: flex; align-items: center; gap: 6px; }\n  .iconbtn {\n    width: 32px; height: 32px; display: grid; place-items: center;\n    border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-2);\n    cursor: pointer;\n  }\n  .iconbtn:hover { background: var(--surface-2); color: var(--text); }\n  .iconbtn:active { background: var(--surface-3); }\n  #theme-toggle .theme-icon-sun { display: none; }\n  html[data-theme=\"dark\"] #theme-toggle .theme-icon-sun { display: block; }\n  html[data-theme=\"dark\"] #theme-toggle .theme-icon-moon { display: none; }\n  @media (prefers-color-scheme: dark) {\n    html:not([data-theme]) #theme-toggle .theme-icon-sun { display: block; }\n    html:not([data-theme]) #theme-toggle .theme-icon-moon { display: none; }\n  }\n\n  main { width: 100%; max-width: 1360px; margin: 0 auto; padding: 28px 20px 96px; flex: 1; }\n  .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; flex-wrap: wrap; margin-bottom: 24px; }\n  .page-head .title { display: flex; align-items: baseline; gap: 10px; }\n  .page-head h1 { font-size: 22px; }\n  .count { font-size: 12px; color: var(--muted); }\n  .actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }\n\n  .btn {\n    display: inline-flex; align-items: center; justify-content: center; gap: 6px;\n    height: 32px; padding: 0 12px;\n    border: 1px solid var(--line-2); border-radius: var(--r-sm);\n    background: var(--surface); color: var(--text);\n    font: inherit; font-size: 13px; font-weight: 500;\n    cursor: pointer; white-space: nowrap;\n    transition: background .12s ease, border-color .12s ease, color .12s ease;\n  }\n  .btn:hover { background: var(--surface-2); border-color: var(--line-2); text-decoration: none; }\n  .btn:active { background: var(--surface-3); }\n  .btn-primary { background: var(--accent-strong); border-color: var(--accent-strong); color: var(--on-accent); }\n  .btn-primary:hover { background: color-mix(in srgb, var(--accent-strong) 88%, var(--text)); border-color: transparent; }\n  .btn-ghost { border-color: transparent; background: transparent; color: var(--text-2); }\n  .btn-ghost:hover { background: var(--surface-2); color: var(--text); }\n  .btn-danger { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 32%, var(--line)); background: transparent; }\n  .btn-danger:hover { background: var(--danger-soft); border-color: var(--danger); }\n  .btn[disabled] { opacity: .45; pointer-events: none; }\n  .btn-on { background: var(--surface-2); border-color: var(--accent-line); color: var(--text); }\n  .btn.sm { height: 28px; padding: 0 9px; font-size: 12px; }\n  .linkbtn {\n    border: 0; background: none; padding: 0; font: inherit; font-size: 13px;\n    color: var(--accent-strong); cursor: pointer;\n  }\n  .linkbtn:hover { text-decoration: underline; text-underline-offset: 3px; }\n  .linkbtn-quiet { color: var(--muted); }\n  .linkbtn-quiet:hover, .linkbtn-quiet:focus-visible { color: var(--accent-strong); }\n\n  .seg { display: inline-flex; padding: 2px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface-2); }\n  .seg button {\n    height: 26px; padding: 0 9px; display: inline-flex; align-items: center; gap: 5px;\n    border: 0; border-radius: 4px; background: transparent; color: var(--muted);\n    font: inherit; font-size: 12px; cursor: pointer;\n  }\n  .seg button:hover { color: var(--text); }\n  .seg button[aria-pressed=\"true\"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow-1); }\n  .seg a {\n    height: 26px; padding: 0 9px; display: inline-flex; align-items: center;\n    border-radius: 4px; color: var(--muted); font-size: 12px;\n  }\n  .seg a:hover { color: var(--text); text-decoration: none; }\n  .seg a[aria-current=\"page\"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow-1); }\n\n  .field { display: flex; flex-direction: column; gap: 6px; margin: 0; }\n  .field > span, .field > label { font-size: 12px; font-weight: 500; color: var(--text-2); }\n  .field .hint { font-size: 11px; color: var(--muted); }\n  .add-tabs { margin-bottom: 14px; }\n  .isbn-form {\n    display: grid; max-width: 780px; align-items: end; gap: 12px;\n    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto;\n  }\n  @media (max-width: 720px) {\n    .isbn-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }\n    .isbn-form .isbn-q, .isbn-form button { grid-column: 1 / -1; }\n  }\n  @media (max-width: 420px) {\n    .isbn-form { grid-template-columns: 1fr; }\n  }\n  .isbn-results { margin-top: 6px; }\n  .isbn-pager { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; }\n  .isbn-pager .num { font-size: 12px; color: var(--muted); }\n  .isbn-result { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }\n  .isbn-result:last-child { border-bottom: 0; }\n  .isbn-result .cover { flex: none; width: 38px; height: 56px; object-fit: cover; border-radius: 3px; background: var(--surface-2); }\n  .isbn-result .meta { flex: 1; min-width: 0; }\n  .isbn-result .t { font-weight: 500; font-size: 13px; }\n  .isbn-result .s { font-size: 12px; color: var(--muted); }\n  .isbn-result .t, .isbn-result .s { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n  input, textarea, select, button { font: inherit; }\n  input[type=\"text\"], input:not([type]), input[type=\"password\"], input[type=\"number\"],\n  input[type=\"email\"], input[type=\"search\"], input[type=\"file\"], textarea, select {\n    width: 100%;\n    height: 32px;\n    padding: 0 10px;\n    border: 1px solid var(--line-2);\n    border-radius: var(--r-sm);\n    background: var(--surface);\n    color: var(--text);\n    font-size: 13px;\n    transition: border-color .12s ease, box-shadow .12s ease;\n  }\n  textarea { height: auto; min-height: 72px; padding: 8px 10px; resize: vertical; line-height: 1.55; }\n  input::placeholder, textarea::placeholder { color: var(--muted); }\n  input:hover, textarea:hover, select:hover { border-color: var(--muted); }\n  input:focus, textarea:focus, select:focus {\n    outline: none;\n    border-color: var(--accent);\n    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);\n  }\n  input:focus-visible, textarea:focus-visible, select:focus-visible { outline: none; }\n  input[type=\"file\"] { padding: 5px 8px; }\n  input[type=\"search\"]::-webkit-search-cancel-button { -webkit-appearance: none; }\n  select {\n    appearance: none;\n    padding-right: 28px;\n    background-image: url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2375757e' stroke-width='2' stroke-linecap='round'><path d='m6 9 6 6 6-6'/></svg>\");\n    background-repeat: no-repeat;\n    background-position: right 9px center;\n  }\n  .search { position: relative; display: flex; align-items: center; }\n  .search .icon { position: absolute; left: 10px; color: var(--muted); pointer-events: none; }\n  .search input { padding-left: 32px; width: 210px; }\n  .search input:focus + .kbd, .kbd { display: none; }\n\n  .panel {\n    border: 1px solid var(--line);\n    border-radius: var(--r-lg);\n    background: var(--surface);\n    box-shadow: var(--shadow-1);\n    padding: 20px;\n    margin-bottom: 20px;\n  }\n  .panel h2 { margin-bottom: 14px; font-size: 14px; }\n  .form-grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 12px; }\n  .form-grid .span-12 { grid-column: span 12; }\n  .form-grid .span-9 { grid-column: span 9; }\n  .form-grid .span-8 { grid-column: span 8; }\n  .form-grid .span-6 { grid-column: span 6; }\n  .form-grid .span-4 { grid-column: span 4; }\n  .form-grid .span-3 { grid-column: span 3; }\n  .form-actions { display: flex; align-items: center; gap: 8px; }\n\n  .summary {\n    display: flex; align-items: stretch; flex-wrap: wrap;\n    border-bottom: 1px solid var(--line);\n    padding-bottom: 20px; margin-bottom: 24px;\n  }\n  .summary > div { padding-right: 40px; margin-right: 40px; border-right: 1px solid var(--line); }\n  .summary > div:last-child { border-right: 0; padding-right: 0; margin-right: 0; }\n  .summary .v { font-size: 20px; font-weight: 500; letter-spacing: -.02em; margin-top: 2px; }\n  .summary .v small { display: block; font-size: 12px; color: var(--muted); font-weight: 400; margin: 4px 0 0; letter-spacing: 0; }\n\n  .flash {\n    display: flex; align-items: center; gap: 8px;\n    border: 1px solid color-mix(in srgb, var(--ok) 30%, var(--line));\n    background: color-mix(in srgb, var(--ok) 7%, var(--surface));\n    color: var(--text);\n    border-radius: var(--r-sm);\n    padding: 8px 12px; font-size: 13px; margin-bottom: 16px;\n  }\n  .flash::before { content: \"\"; width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }\n  .flash.error {\n    border-color: color-mix(in srgb, var(--danger) 34%, var(--line));\n    background: var(--danger-soft);\n  }\n  .flash.error::before { background: var(--danger); }\n\n  .cover {\n    position: relative;\n    aspect-ratio: 2 / 3;\n    border-radius: var(--r-sm);\n    overflow: hidden;\n    background: var(--surface-2);\n    display: flex; align-items: center; justify-content: center;\n    container-type: inline-size;\n  }\n  .cover::after { content: \"\"; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(17, 17, 19, .1); pointer-events: none; }\n  .cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }\n  .cover-fallback {\n    position: absolute; inset: 0; padding: clamp(10px, 9cqw, 18px);\n    display: flex; flex-direction: column; text-align: left;\n  }\n  .cover-fallback .body { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: clamp(8px, 6cqw, 14px); }\n  .cover-fallback .t {\n    font-size: 12px; font-size: clamp(11px, 8cqw, 17px); font-weight: 600;\n    color: var(--text); line-height: 1.28; letter-spacing: -.012em; text-wrap: balance;\n    display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;\n  }\n  .cover-fallback .rule { width: clamp(14px, 12cqw, 24px); height: 1px; background: var(--line-2); flex: 0 0 1px; }\n  .cover-fallback .a {\n    margin-top: 8px; font-size: 11px; font-size: clamp(9px, 6.5cqw, 13px); color: var(--muted);\n    line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;\n  }\n\n  .track { height: 3px; border-radius: 2px; background: var(--surface-3); overflow: hidden; }\n  .track > span { display: block; height: 100%; border-radius: 2px; background: var(--accent); }\n  .track.quiet > span, .track.abandoned > span { background: var(--line-2); }\n\n  .rating { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; color: var(--text-2); }\n  .rating .icon { color: var(--accent); }\n  .stars-input { display: inline-flex; gap: 2px; }\n  .star { position: relative; width: 24px; height: 24px; }\n  .star .icon { position: absolute; inset: 0; width: 24px; height: 24px; }\n  .star .base { color: var(--muted); }\n  .star .fill { color: var(--accent); fill: currentColor; opacity: 0; }\n  .star.on .fill { opacity: 1; }\n  .star.half .fill { opacity: 1; clip-path: inset(0 50% 0 0); }\n  .star:hover .base, .star:focus-within .base { color: var(--accent); }\n  /* ponytail: each half is 12px wide, short of the 24px target rule; a compliant\n     split needs 48px stars and doubles the row. Keyboard covers exact halves. */\n  .star button {\n    position: absolute; top: 0; bottom: 0; width: 50%;\n    border: 0; background: none; cursor: pointer; padding: 0;\n  }\n  .star button:nth-of-type(1) { left: 0; }\n  .star button:nth-of-type(2) { right: 0; }\n  .star button:focus-visible { outline-offset: -2px; border-radius: 2px; }\n\n  table { width: 100%; border-collapse: collapse; }\n  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); }\n  th { font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }\n  td { font-size: 13px; }\n  tr:last-child td { border-bottom: 0; }\n\n  .section { border-top: 1px solid var(--line); padding-top: 22px; margin-top: 26px; }\n  .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 14px; }\n  .section-head h2 { font-size: 14px; }\n  .empty { border: 1px dashed var(--line-2); border-radius: var(--r); padding: 22px; color: var(--muted); font-size: 13px; }\n  .empty a { color: var(--accent-strong); }\n  .prose { font-size: 14px; line-height: 1.65; color: var(--text-2); max-width: 70ch; white-space: pre-wrap; }\n  .back { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); font-size: 13px; }\n  .back:hover { color: var(--text); text-decoration: none; }\n\n  @media (max-width: 720px) {\n    .form-grid .span-9, .form-grid .span-8, .form-grid .span-6, .form-grid .span-4, .form-grid .span-3 { grid-column: span 12; }\n    .summary { gap: 18px 0; }\n    .summary > div { padding-right: 24px; margin-right: 24px; }\n  }\n  @media (max-width: 640px) {\n    .btn, .iconbtn { height: 40px; }\n    .iconbtn { width: 40px; }\n    .seg button { height: 34px; }\n    input[type=\"text\"], input:not([type]), input[type=\"password\"], input[type=\"number\"],\n    input[type=\"email\"], input[type=\"search\"], input[type=\"file\"], textarea, select { height: 40px; font-size: 16px; }\n    .star { width: 32px; height: 32px; }\n    .star .icon { width: 32px; height: 32px; }\n    .topbar { height: 52px; gap: 16px; }\n    .wordmark { padding: 9px 0; }\n    .topbar .end { margin-right: -14px; }\n    .topbar .end form, #theme-toggle { display: none; }\n    .topnav { gap: 16px; font-size: 13px; }\n    .topnav .nav-library { display: none; }\n    main { padding: 20px 14px 72px; }\n    .page-head { align-items: flex-start; margin-bottom: 18px; }\n    .page-head h1 { font-size: 20px; }\n    .actions { width: 100%; }\n    .search { flex: 1 1 100%; }\n    .search input { width: 100%; }\n    .hide-sm { display: none; }\n    .summary { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 0; }\n    .summary > div:nth-child(2n) { border-right: 0; }\n    .summary .v { font-size: 18px; }\n    th, td { padding: 9px 8px; }\n    .section { margin-top: 22px; padding-top: 18px; }\n  }\n  @media (prefers-reduced-motion: reduce) {\n    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }\n  }\n\n  .palette { position: fixed; inset: 0; z-index: 90; display: flex; justify-content: center; align-items: flex-start; padding: 12vh 16px 16px; }\n  .palette-backdrop { position: absolute; inset: 0; background: color-mix(in srgb, var(--bg) 70%, transparent); backdrop-filter: blur(6px); }\n  .palette-sheet {\n    position: relative; display: flex; flex-direction: column;\n    width: min(100%, 560px); max-height: min(68vh, 540px); overflow: hidden;\n    border: 1px solid var(--line-2); border-radius: var(--r-lg);\n    background: var(--surface); box-shadow: var(--shadow-2);\n  }\n  .palette-field { display: flex; align-items: center; gap: 10px; padding: 0 14px; border-bottom: 1px solid var(--line); }\n  .palette-field .icon { color: var(--muted); pointer-events: none; }\n  .palette-field input, .palette-field input[type=\"text\"] {\n    flex: 1; width: 100%; height: 52px; padding: 0; border: 0; border-radius: 0;\n    background: none; box-shadow: none; color: var(--text); font-size: 15px;\n  }\n  .palette-field input:focus, .palette-field input:focus-visible { outline: none; }\n  .palette-field:focus-within { background: color-mix(in srgb, var(--surface-2) 55%, var(--surface)); }\n  .palette-esc {\n    flex: none; display: inline-flex; align-items: center; justify-content: center;\n    min-width: 30px; height: 26px; padding: 0 5px;\n    border: 1px solid var(--line-2); border-radius: 4px; background: none;\n    color: var(--muted); font: 500 10px/1.4 \"Geist Mono\", ui-monospace, monospace;\n    cursor: pointer;\n  }\n  .palette-esc:hover { color: var(--text); border-color: var(--line); }\n  .palette-esc .icon { display: none; }\n  .palette-list { overflow-y: auto; padding: 6px; overscroll-behavior: contain; }\n  .palette-group + .palette-group { margin-top: 4px; }\n  .palette-group-label {\n    padding: 8px 10px 4px; color: var(--muted); font-size: 11px; font-weight: 500;\n    letter-spacing: .06em; text-transform: uppercase;\n  }\n  .palette-option {\n    display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px;\n    border: 0; border-radius: var(--r-sm); background: none; color: var(--text);\n    font: inherit; font-size: 13px; text-align: left; cursor: pointer;\n  }\n  .palette-option .icon { color: var(--muted); }\n  .palette-option .palette-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n  .palette-option .palette-hint {\n    flex: 0 1 auto; max-width: 45%; overflow: hidden; text-overflow: ellipsis;\n    white-space: nowrap; color: var(--muted); font-size: 12px;\n  }\n  .palette-option[aria-selected=\"true\"] { background: var(--accent-soft); }\n  .palette-option[aria-selected=\"true\"] .icon { color: var(--accent-strong); }\n  .palette-empty { padding: 20px 14px; color: var(--muted); font-size: 13px; }\n  .palette-foot {\n    display: flex; align-items: center; gap: 14px; padding: 8px 14px;\n    border-top: 1px solid var(--line); color: var(--muted); font-size: 11px;\n  }\n  .palette-foot span { display: inline-flex; align-items: center; gap: 4px; }\n  .palette-foot kbd {\n    display: inline-block; min-width: 16px; padding: 1px 4px; border: 1px solid var(--line-2);\n    border-radius: 4px; font: 500 10px/1.5 \"Geist Mono\", ui-monospace, monospace; text-align: center;\n  }\n  body.palette-open { overflow: hidden; }\n  @media (max-width: 640px) {\n    .palette { height: 100dvh; padding: 20px 8px calc(72px + env(safe-area-inset-bottom, 0px)); }\n    .palette-sheet { width: 100%; max-height: 100%; }\n    .palette-field input, .palette-field input[type=\"text\"] { font-size: 16px; }\n    .palette-option { padding: 11px 10px; }\n    .palette-foot { display: none; }\n    .palette-esc { width: 40px; height: 40px; min-width: 0; padding: 0; border: 0; }\n    .palette-esc .icon { display: block; width: 18px; height: 18px; }\n    .palette-esc-key { display: none; }\n    .topbar .end form { display: none; }\n  }\n"
+  }
+ ],
+ "db": {
+  "annotations": {
+   "rows": 4,
+   "sha256": "087f41d2c7981a78243945d8c36cf139bc47abd36ed99a95ac95cc5942c5998b"
+  },
+  "book_days": {
+   "rows": 5,
+   "sha256": "d98206cd10160b6f420420c174e9000564cd3117d4a7f43796d70630ab300e1f"
+  },
+  "book_labels": {
+   "rows": 3,
+   "sha256": "631943761b388d9f4230eb70d087e33f4d5371615f9bfbbb227b926f0b2cdd0e"
+  },
+  "books": {
+   "rows": 6,
+   "sha256": "6a8bc6a994a773b5df475762b2a0c605616b31ed82c582cb82259db58bd984ea"
+  },
+  "days": {
+   "rows": 2,
+   "sha256": "9be1b14419f04102728d140d2dae6e899df5dedfca4d46b84e120c158718bd61"
+  },
+  "hours": {
+   "rows": 6,
+   "sha256": "8c9c6c5308b3973e2a7fa24f058552efbc49d66060170c1c155951bdc6771a26"
+  },
+  "labels": {
+   "rows": 2,
+   "sha256": "99ca09fb71994feddb1692bdaa8f3c4af8bd9ca14c2c57ac26154819d1e4ebc9"
+  },
+  "sessions": {
+   "rows": 9,
+   "sha256": "df59b926bb1779e25265e6bf57cb1910607c470b22a160600f0aaf5fc87c80b5"
+  },
+  "tbr": {
+   "rows": 2,
+   "sha256": "15cced2ea80791c5c5faa4b6650b54227cbc2ec053fc9234698f01f1ba3c6bbe"
+  },
+  "vocabulary": {
+   "rows": 2,
+   "sha256": "d07a056590c1662ee344656c5f5ee3cb583c1e9c53ba450fdbc7e489d0f51349"
+  }
+ },
+ "db_user_version": 1,
+ "db_diff": {
+  "books": [
+   {
+    "id": 1,
+    "title": "The Left Hand of Darkness",
+    "author": "Ursula K. Le Guin",
+    "isbn": "9780441478125",
+    "source": "Open Library",
+    "md5": null,
+    "koreader_ignored": 0,
+    "total_seconds": 0,
+    "pages_read": 304,
+    "total_pages": 304,
+    "print_pages": 304,
+    "isbn_pages": null,
+    "last_read_at": null,
+    "rating": 4.5,
+    "review": "A bleak, generous book.",
+    "cover_failed": 0,
+    "cover_custom": 0,
+    "spine_bg": "#5a2829",
+    "spine_fg": "#f4f2ed",
+    "status": "finished",
+    "added_at": 1762041600
+   },
+   {
+    "id": 2,
+    "title": "Piranesi",
+    "author": "Susanna Clarke",
+    "isbn": "9781635575637",
+    "source": null,
+    "md5": null,
+    "koreader_ignored": 0,
+    "total_seconds": 0,
+    "pages_read": 245,
+    "total_pages": 245,
+    "print_pages": null,
+    "isbn_pages": null,
+    "last_read_at": null,
+    "rating": null,
+    "review": null,
+    "cover_failed": 0,
+    "cover_custom": 0,
+    "spine_bg": null,
+    "spine_fg": null,
+    "status": "reading",
+    "added_at": 1762041600
+   },
+   {
+    "id": 3,
+    "title": "Ficciones",
+    "author": "Jorge Luis Borges",
+    "isbn": null,
+    "source": null,
+    "md5": null,
+    "koreader_ignored": 0,
+    "total_seconds": 0,
+    "pages_read": 0,
+    "total_pages": null,
+    "print_pages": null,
+    "isbn_pages": null,
+    "last_read_at": null,
+    "rating": null,
+    "review": null,
+    "cover_failed": 0,
+    "cover_custom": 0,
+    "spine_bg": null,
+    "spine_fg": null,
+    "status": "reading",
+    "added_at": 1762041600
+   },
+   {
+    "id": 4,
+    "title": "The Road",
+    "author": "Cormac McCarthy",
+    "isbn": "9780307387899",
+    "source": null,
+    "md5": null,
+    "koreader_ignored": 0,
+    "total_seconds": 0,
+    "pages_read": 287,
+    "total_pages": 287,
+    "print_pages": null,
+    "isbn_pages": null,
+    "last_read_at": null,
+    "rating": 2.0,
+    "review": null,
+    "cover_failed": 0,
+    "cover_custom": 0,
+    "spine_bg": null,
+    "spine_fg": null,
+    "status": "abandoned",
+    "added_at": 1762041600
+   },
+   {
+    "id": 5,
+    "title": "Essays",
+    "author": "Michel de Montaigne",
+    "isbn": null,
+    "source": null,
+    "md5": null,
+    "koreader_ignored": 0,
+    "total_seconds": 0,
+    "pages_read": 0,
+    "total_pages": null,
+    "print_pages": null,
+    "isbn_pages": null,
+    "last_read_at": null,
+    "rating": null,
+    "review": null,
+    "cover_failed": 0,
+    "cover_custom": 0,
+    "spine_bg": "#c8c8c0",
+    "spine_fg": "#1c1c1e",
+    "status": "finished",
+    "added_at": 1762041600
+   },
+   {
+    "id": 6,
+    "title": "Solaris",
+    "author": "Stanisław Lem",
+    "isbn": "9780156027601",
+    "source": "Google Books",
+    "md5": null,
+    "koreader_ignored": 0,
+    "total_seconds": 0,
+    "pages_read": 204,
+    "total_pages": 204,
+    "print_pages": null,
+    "isbn_pages": null,
+    "last_read_at": null,
+    "rating": null,
+    "review": null,
+    "cover_failed": 0,
+    "cover_custom": 0,
+    "spine_bg": null,
+    "spine_fg": null,
+    "status": "reading",
+    "added_at": 1762041600
+   }
+  ]
+ }
+}

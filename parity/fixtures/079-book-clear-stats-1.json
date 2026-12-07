@@ -1,0 +1,327 @@
+{
+ "case": "book-clear-stats-1",
+ "request": {
+  "method": "POST",
+  "path": "/books/1/clear-stats",
+  "data": null,
+  "json": null,
+  "files": null,
+  "headers": null,
+  "auth": true,
+  "repeat": 1
+ },
+ "responses": [
+  {
+   "status": 303,
+   "content_type": "",
+   "location": "/books/1",
+   "cache_control": null,
+   "content_disposition": null,
+   "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "body_size": 0
+  }
+ ],
+ "db": {
+  "annotations": {
+   "rows": 4,
+   "sha256": "087f41d2c7981a78243945d8c36cf139bc47abd36ed99a95ac95cc5942c5998b"
+  },
+  "book_days": {
+   "rows": 4,
+   "sha256": "33cd758a76829011c73b28864d01ac429a124c89aeb3d86d3bc3389b92b679ef"
+  },
+  "book_labels": {
+   "rows": 3,
+   "sha256": "631943761b388d9f4230eb70d087e33f4d5371615f9bfbbb227b926f0b2cdd0e"
+  },
+  "books": {
+   "rows": 6,
+   "sha256": "3890c454e2719d746c2b563ba85a42733f57145a3e435f51f67b6ee8ec356787"
+  },
+  "days": {
+   "rows": 2,
+   "sha256": "8ebff6814ed3ee4cd012dad98052f9ab95810c079fcfc5dc8333a0b61ebb7a19"
+  },
+  "hours": {
+   "rows": 5,
+   "sha256": "204efa7eaf731f1ecdb31f189e883d7865d7cc74dcd7f72d0058026d1f8193e6"
+  },
+  "labels": {
+   "rows": 2,
+   "sha256": "99ca09fb71994feddb1692bdaa8f3c4af8bd9ca14c2c57ac26154819d1e4ebc9"
+  },
+  "sessions": {
+   "rows": 8,
+   "sha256": "a487e7d5adda8b80b73f2e44d5d78a8488da623873dbaee151fbe270e627661a"
+  },
+  "tbr": {
+   "rows": 2,
+   "sha256": "15cced2ea80791c5c5faa4b6650b54227cbc2ec053fc9234698f01f1ba3c6bbe"
+  },
+  "vocabulary": {
+   "rows": 2,
+   "sha256": "d07a056590c1662ee344656c5f5ee3cb583c1e9c53ba450fdbc7e489d0f51349"
+  }
+ },
+ "db_user_version": 1,
+ "db_diff": {
+  "book_days": [
+   {
+    "book_id": 2,
+    "day": "2025-12-30",
+    "seconds": 2700,
+    "pages": 3
+   },
+   {
+    "book_id": 2,
+    "day": "2026-01-01",
+    "seconds": 1200,
+    "pages": 2
+   },
+   {
+    "book_id": 4,
+    "day": "2025-12-30",
+    "seconds": 1200,
+    "pages": 1
+   },
+   {
+    "book_id": 6,
+    "day": "2025-12-30",
+    "seconds": 3000,
+    "pages": 2
+   }
+  ],
+  "books": [
+   {
+    "id": 1,
+    "title": "The Left Hand of Darkness",
+    "author": "Ursula K. Le Guin",
+    "isbn": "9780441478125",
+    "source": "Open Library",
+    "md5": null,
+    "koreader_ignored": 1,
+    "total_seconds": 0,
+    "pages_read": 0,
+    "total_pages": null,
+    "print_pages": 304,
+    "isbn_pages": null,
+    "last_read_at": null,
+    "rating": 4.5,
+    "review": "A bleak, generous book.",
+    "cover_failed": 0,
+    "cover_custom": 0,
+    "spine_bg": "#5a2829",
+    "spine_fg": "#f4f2ed",
+    "status": "finished",
+    "added_at": 1762041600
+   },
+   {
+    "id": 2,
+    "title": "Piranesi",
+    "author": "Susanna Clarke",
+    "isbn": "9781635575637",
+    "source": null,
+    "md5": null,
+    "koreader_ignored": 0,
+    "total_seconds": 0,
+    "pages_read": 245,
+    "total_pages": 245,
+    "print_pages": null,
+    "isbn_pages": null,
+    "last_read_at": null,
+    "rating": null,
+    "review": null,
+    "cover_failed": 0,
+    "cover_custom": 0,
+    "spine_bg": null,
+    "spine_fg": null,
+    "status": "reading",
+    "added_at": 1762041600
+   },
+   {
+    "id": 3,
+    "title": "Ficciones",
+    "author": "Jorge Luis Borges",
+    "isbn": null,
+    "source": null,
+    "md5": null,
+    "koreader_ignored": 0,
+    "total_seconds": 0,
+    "pages_read": 0,
+    "total_pages": null,
+    "print_pages": null,
+    "isbn_pages": null,
+    "last_read_at": null,
+    "rating": null,
+    "review": null,
+    "cover_failed": 0,
+    "cover_custom": 0,
+    "spine_bg": null,
+    "spine_fg": null,
+    "status": "reading",
+    "added_at": 1762041600
+   },
+   {
+    "id": 4,
+    "title": "The Road",
+    "author": "Cormac McCarthy",
+    "isbn": "9780307387899",
+    "source": null,
+    "md5": null,
+    "koreader_ignored": 0,
+    "total_seconds": 0,
+    "pages_read": 287,
+    "total_pages": 287,
+    "print_pages": null,
+    "isbn_pages": null,
+    "last_read_at": null,
+    "rating": 2.0,
+    "review": null,
+    "cover_failed": 0,
+    "cover_custom": 0,
+    "spine_bg": null,
+    "spine_fg": null,
+    "status": "abandoned",
+    "added_at": 1762041600
+   },
+   {
+    "id": 5,
+    "title": "Essays",
+    "author": "Michel de Montaigne",
+    "isbn": null,
+    "source": null,
+    "md5": null,
+    "koreader_ignored": 0,
+    "total_seconds": 0,
+    "pages_read": 0,
+    "total_pages": null,
+    "print_pages": null,
+    "isbn_pages": null,
+    "last_read_at": null,
+    "rating": null,
+    "review": null,
+    "cover_failed": 0,
+    "cover_custom": 0,
+    "spine_bg": "#c8c8c0",
+    "spine_fg": "#1c1c1e",
+    "status": "finished",
+    "added_at": 1762041600
+   },
+   {
+    "id": 6,
+    "title": "Solaris",
+    "author": "Stanisław Lem",
+    "isbn": "9780156027601",
+    "source": "Google Books",
+    "md5": null,
+    "koreader_ignored": 0,
+    "total_seconds": 0,
+    "pages_read": 204,
+    "total_pages": 204,
+    "print_pages": null,
+    "isbn_pages": null,
+    "last_read_at": null,
+    "rating": null,
+    "review": null,
+    "cover_failed": 0,
+    "cover_custom": 0,
+    "spine_bg": null,
+    "spine_fg": null,
+    "status": "reading",
+    "added_at": 1762041600
+   }
+  ],
+  "days": [
+   {
+    "day": "2025-12-30",
+    "seconds": 6900,
+    "pages": 6
+   },
+   {
+    "day": "2026-01-01",
+    "seconds": 1200,
+    "pages": 2
+   }
+  ],
+  "hours": [
+   {
+    "hour": 1,
+    "seconds": 1200
+   },
+   {
+    "hour": 8,
+    "seconds": 1200
+   },
+   {
+    "hour": 9,
+    "seconds": 1800
+   },
+   {
+    "hour": 10,
+    "seconds": 900
+   },
+   {
+    "hour": 22,
+    "seconds": 3000
+   }
+  ],
+  "sessions": [
+   {
+    "book_id": 2,
+    "page": 12,
+    "start_time": 1767085200,
+    "duration": 900,
+    "total_pages": 245
+   },
+   {
+    "book_id": 2,
+    "page": 13,
+    "start_time": 1767087000,
+    "duration": 900,
+    "total_pages": 245
+   },
+   {
+    "book_id": 2,
+    "page": 14,
+    "start_time": 1767088800,
+    "duration": 900,
+    "total_pages": 245
+   },
+   {
+    "book_id": 4,
+    "page": 40,
+    "start_time": 1767081600,
+    "duration": 1200,
+    "total_pages": 287
+   },
+   {
+    "book_id": 6,
+    "page": 7,
+    "start_time": 1767132000,
+    "duration": 1500,
+    "total_pages": 204
+   },
+   {
+    "book_id": 6,
+    "page": 8,
+    "start_time": 1767132900,
+    "duration": 1500,
+    "total_pages": 204
+   },
+   {
+    "book_id": 2,
+    "page": 15,
+    "start_time": 1767229200,
+    "duration": 600,
+    "total_pages": 245
+   },
+   {
+    "book_id": 2,
+    "page": 16,
+    "start_time": 1767230100,
+    "duration": 600,
+    "total_pages": 245
+   }
+  ]
+ }
+}
