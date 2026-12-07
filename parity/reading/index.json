@@ -1,0 +1,105 @@
+{
+ "books": [
+  [
+   1,
+   "The Hobbit",
+   "J.R.R. Tolkien",
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  ],
+  [
+   2,
+   "the   HOBBIT",
+   null,
+   null
+  ],
+  [
+   3,
+   "Dune",
+   "Frank Herbert",
+   "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  ],
+  [
+   4,
+   "Empty MD5",
+   "X",
+   ""
+  ]
+ ],
+ "queries": [
+  {
+   "case": "by-md5",
+   "query": {
+    "title": "Nothing Like It",
+    "author": null,
+    "md5": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "expected": 1
+  },
+  {
+   "case": "by-key-case-fold",
+   "query": {
+    "title": "the hobbit",
+    "author": null,
+    "md5": null
+   },
+   "expected": 2
+  },
+  {
+   "case": "by-key-author",
+   "query": {
+    "title": "Dune",
+    "author": "frank herbert",
+    "md5": null
+   },
+   "expected": 3
+  },
+  {
+   "case": "miss",
+   "query": {
+    "title": "Nothing",
+    "author": "Nobody",
+    "md5": null
+   },
+   "expected": null
+  },
+  {
+   "case": "empty-md5-ignored",
+   "query": {
+    "title": "Empty MD5",
+    "author": "X",
+    "md5": ""
+   },
+   "expected": 4
+  },
+  {
+   "case": "remember-by-md5",
+   "query": {
+    "title": "x",
+    "author": null,
+    "md5": "cccccccccccccccccccccccccccccccc"
+   },
+   "remember": {
+    "id": 9,
+    "title": "Remembered",
+    "author": "Someone",
+    "md5": "cccccccccccccccccccccccccccccccc"
+   },
+   "expected": 9
+  },
+  {
+   "case": "remember-by-key",
+   "query": {
+    "title": "renamed hobbit",
+    "author": null,
+    "md5": null
+   },
+   "remember": {
+    "id": 1,
+    "title": "Renamed Hobbit",
+    "author": null,
+    "md5": null
+   },
+   "expected": 1
+  }
+ ]
+}

@@ -1,0 +1,122 @@
+{
+ "read_pct": [
+  {
+   "pages_read": null,
+   "page_count": null,
+   "expected": null
+  },
+  {
+   "pages_read": 0,
+   "page_count": 0,
+   "expected": null
+  },
+  {
+   "pages_read": 0,
+   "page_count": 300,
+   "expected": 0
+  },
+  {
+   "pages_read": 150,
+   "page_count": 300,
+   "expected": 50
+  },
+  {
+   "pages_read": 1,
+   "page_count": 3,
+   "expected": 33
+  },
+  {
+   "pages_read": 2,
+   "page_count": 3,
+   "expected": 67
+  },
+  {
+   "pages_read": 299,
+   "page_count": 300,
+   "expected": 100
+  },
+  {
+   "pages_read": 300,
+   "page_count": 300,
+   "expected": 100
+  },
+  {
+   "pages_read": 400,
+   "page_count": 300,
+   "expected": 133
+  },
+  {
+   "pages_read": null,
+   "page_count": 100,
+   "expected": 0
+  }
+ ],
+ "pages_read_equiv": [
+  {
+   "pages_read": null,
+   "total_pages": null,
+   "print_pages": null,
+   "expected": 0
+  },
+  {
+   "pages_read": 0,
+   "total_pages": 300,
+   "print_pages": 304,
+   "expected": 0
+  },
+  {
+   "pages_read": 150,
+   "total_pages": 300,
+   "print_pages": 304,
+   "expected": 152
+  },
+  {
+   "pages_read": 300,
+   "total_pages": 300,
+   "print_pages": 304,
+   "expected": 304
+  },
+  {
+   "pages_read": 301,
+   "total_pages": 300,
+   "print_pages": 304,
+   "expected": 304
+  },
+  {
+   "pages_read": 1,
+   "total_pages": 3,
+   "print_pages": 10,
+   "expected": 3
+  },
+  {
+   "pages_read": 2,
+   "total_pages": 3,
+   "print_pages": 10,
+   "expected": 7
+  },
+  {
+   "pages_read": 0,
+   "total_pages": 0,
+   "print_pages": 100,
+   "expected": 0
+  },
+  {
+   "pages_read": 0,
+   "total_pages": 100,
+   "print_pages": 0,
+   "expected": 0
+  },
+  {
+   "pages_read": 12,
+   "total_pages": 100,
+   "print_pages": 7,
+   "expected": 1
+  },
+  {
+   "pages_read": 5,
+   "total_pages": 100,
+   "print_pages": 7,
+   "expected": 0
+  }
+ ]
+}

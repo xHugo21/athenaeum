@@ -4,7 +4,8 @@ version = "0.2.1"
 edition = "2021"
 
 [dependencies]
-rusqlite = { version = "0.37", features = ["bundled"] }
+rusqlite = { version = "0.37", features = ["bundled", "serialize"] }
 
 [dev-dependencies]
 serde_json = "1"
+base64 = "0.22"
