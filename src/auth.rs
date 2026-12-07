@@ -48,6 +48,10 @@ pub fn ct_eq(a: &str, b: &str) -> bool {
             == 0
 }
 
+pub fn session_active(headers: &HeaderMap) -> bool {
+    !config::password().is_empty() && cookie_value(headers, config::SESSION_COOKIE).is_some()
+}
+
 fn cookie_value(headers: &HeaderMap, name: &str) -> Option<String> {
     headers
         .get_all(COOKIE)
@@ -122,8 +126,7 @@ pub async fn login_form(
     headers: HeaderMap,
 ) -> Html<String> {
     let context = LoginCtx {
-        session: !config::password().is_empty()
-            && cookie_value(&headers, config::SESSION_COOKIE).is_some(),
+        session: session_active(&headers),
         static_v: config::static_v(),
         request: request_ctx(&uri),
         error: params.get("error").cloned(),

@@ -23,6 +23,7 @@ pub fn router() -> Router {
         env: Arc::new(templates::environment()),
     };
     Router::new()
+        .route("/", get(crate::books::index))
         .route("/login", get(crate::auth::login_form).post(crate::auth::login))
         .route("/logout", post(crate::auth::logout))
         .nest_service("/static", ServeDir::new(config::static_dir()))

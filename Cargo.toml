@@ -9,7 +9,7 @@ chrono = "0.4"
 hex = "0.4"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "gif", "webp"] }
 hmac = "0.12"
-minijinja = "2"
+minijinja = { version = "2", features = ["json", "urlencode"] }
 rand = "0.8"
 rusqlite = { version = "0.37", features = ["bundled", "serialize"] }
 serde = { version = "1", features = ["derive"] }

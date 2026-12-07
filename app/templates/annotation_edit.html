@@ -27,17 +27,17 @@
   {% endif %}
   {% if not bookmark %}
   <label class="field span-12"><span>Quote</span>
-    <textarea class="quote" name="text" placeholder="The passage you want to keep">{{ a.get('text') or '' }}</textarea>
+    <textarea class="quote" name="text" placeholder="The passage you want to keep">{{ a['text'] or '' }}</textarea>
   </label>
   {% endif %}
   <label class="field span-12"><span>Note</span>
-    <textarea name="note" rows="2" placeholder="Optional thought of your own">{{ a.get('note') or '' }}</textarea>
+    <textarea name="note" rows="2" placeholder="Optional thought of your own">{{ a['note'] or '' }}</textarea>
   </label>
   <label class="field span-4"><span>Page</span>
-    <input name="pageno" type="number" min="0" inputmode="numeric" value="{{ a.get('pageno') or '' }}">
+    <input name="pageno" type="number" min="0" inputmode="numeric" value="{{ a['pageno'] or '' }}">
   </label>
   <label class="field span-8"><span>Chapter</span>
-    <input name="chapter" value="{{ a.get('chapter') or '' }}">
+    <input name="chapter" value="{{ a['chapter'] or '' }}">
   </label>
   {% if not a %}<p class="hint span-12">Leave the quote and note empty to save a bookmark.</p>{% endif %}
   <div class="hl-actions span-12">

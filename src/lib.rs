@@ -1,5 +1,6 @@
 pub mod app;
 pub mod auth;
+pub mod books;
 pub mod config;
 pub mod covers;
 pub mod db;

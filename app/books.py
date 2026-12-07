@@ -83,7 +83,7 @@ def index(request: Request):
     cover_ts = {}
     if os.path.isdir(COVERS_DIR):
         cover_ts = {
-            int(e.name[:-4]): int(e.stat().st_mtime) for e in os.scandir(COVERS_DIR) if e.name.endswith(".jpg") and e.name[:-4].isdigit()
+            e.name[:-4]: int(e.stat().st_mtime) for e in os.scandir(COVERS_DIR) if e.name.endswith(".jpg") and e.name[:-4].isdigit()
         }
     return templates.TemplateResponse(
         request,
