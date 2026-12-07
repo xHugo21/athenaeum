@@ -39,9 +39,13 @@
   .legend i { width: 10px; height: 10px; border-radius: 2px; background: var(--accent); display: block; }
   .ranked td { padding: 10px 12px; }
   .ranked td:first-child { width: 28px; color: var(--muted); font-size: 12px; }
-  .ranked .t { display: flex; align-items: baseline; gap: 10px; }
-  .ranked .t a { color: var(--text); font-weight: 500; }
-  .ranked .t a:hover { color: var(--accent-strong); text-decoration: none; }
+  .ranked .t { display: flex; align-items: center; gap: 12px; }
+  .ranked .cv { flex: none; width: 34px; display: block; }
+  .ranked .tt { min-width: 0; }
+  .ranked .tl { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+  .ranked .tl a { color: var(--text); font-weight: 500; }
+  .ranked .tl a:hover { color: var(--accent-strong); text-decoration: none; }
+  .ranked .tl .rating { flex: none; }
   .ranked .au { font-size: 12px; color: var(--muted); }
   .ranked .tbar { height: 3px; border-radius: 2px; background: var(--surface-3); margin-top: 7px; overflow: hidden; }
   .ranked .tbar span { display: block; height: 100%; background: var(--accent); border-radius: 2px; }
@@ -214,7 +218,20 @@
     <tr>
       <td class="num">{{ loop.index }}</td>
       <td>
-        <div class="t"><a href="/books/{{ b['id'] }}">{{ b['title'] }}</a>{% if b['author'] %}<span class="au">{{ b['author'] }}</span>{% endif %}</div>
+        <div class="t">
+          <a class="cv" href="/books/{{ b['id'] }}" tabindex="-1" aria-hidden="true">
+            {% with cover_src="/covers/" ~ b['id'] ~ ".jpg?v=" ~ b['cover_ts'], cover_alt="" %}
+              {% include "_cover.html" %}
+            {% endwith %}
+          </a>
+          <div class="tt">
+            <div class="tl">
+              <a href="/books/{{ b['id'] }}">{{ b['title'] }}</a>
+              {% if b['rating'] %}<span class="rating" title="{{ b['rating'] }} out of 5"><svg class="icon icon-sm" aria-hidden="true" style="fill:currentColor"><use href="#i-star"/></svg><span class="num">{{ b['rating'] | round(1) }}</span></span>{% endif %}
+            </div>
+            {% if b['author'] %}<span class="au">{{ b['author'] }}</span>{% endif %}
+          </div>
+        </div>
         <div class="tbar"><span style="width:{{ ratio | round(0) | int }}%"></span></div>
       </td>
       <td class="num">{{ b['total_seconds'] | read_hm }}</td>

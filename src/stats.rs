@@ -9,7 +9,7 @@ use serde_json::{json, Value as Json};
 
 use crate::app::AppState;
 use crate::auth::{request_ctx, session_active};
-use crate::books::{first_row, integer, rows, text};
+use crate::books::{cover_mtime, first_row, integer, rows, text};
 use crate::config;
 use crate::db::{self, DbError};
 use crate::reading::pages_read_equiv;
@@ -106,7 +106,7 @@ fn build_stats(
     let top = if year.is_some() {
         rows(
             con.prepare(
-                "SELECT b.id, b.title, b.author, SUM(bd.seconds) total_seconds FROM book_days bd \
+                "SELECT b.id, b.title, b.author, b.rating, SUM(bd.seconds) total_seconds FROM book_days bd \
                  JOIN books b ON b.id = bd.book_id WHERE bd.day LIKE ? GROUP BY b.id \
                  ORDER BY total_seconds DESC LIMIT 5",
             )?,
@@ -115,12 +115,20 @@ fn build_stats(
     } else {
         rows(
             con.prepare(
-                "SELECT id, title, author, total_seconds FROM books WHERE total_seconds > 0 \
+                "SELECT id, title, author, rating, total_seconds FROM books WHERE total_seconds > 0 \
                  ORDER BY total_seconds DESC LIMIT 5",
             )?,
             [],
         )?
     };
+    let top: Vec<Json> = top
+        .iter()
+        .map(|row| {
+            let mut row = row.clone();
+            row["cover_ts"] = json!(cover_mtime(integer(&row, "id").unwrap_or(0)));
+            row
+        })
+        .collect();
     let hour_rows = if year.is_some() {
         rows(
             con.prepare(

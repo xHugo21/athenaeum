@@ -349,7 +349,7 @@ fn drop_cover(book_id: i64) {
     }
 }
 
-fn cover_mtime(book_id: i64) -> i64 {
+pub(crate) fn cover_mtime(book_id: i64) -> i64 {
     std::fs::metadata(config::cover_path(book_id))
         .and_then(|meta| meta.modified())
         .ok()
