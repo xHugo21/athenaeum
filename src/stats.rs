@@ -322,7 +322,9 @@ fn build_stats(
     let end = last_day_of_month(last_month);
     let mut cursor = period_start;
     cursor -= Duration::days((cursor.weekday().num_days_from_monday() as i64 + 1) % 7);
-    let mut weeks: Vec<(Vec<Json>, Option<String>)> = Vec::new();
+    let grid_start = cursor;
+    let mut weeks: Vec<Vec<Json>> = Vec::new();
+    let mut month_labels: Vec<(String, i64)> = Vec::new();
     let mut current_month: Option<u32> = None;
     let mut last_label = -9i64;
     while cursor <= end {
@@ -335,23 +337,25 @@ fn build_stats(
             });
             cursor += Duration::days(1);
         }
-        let changed = current_month != Some(start.month())
-            && year.map_or(true, |year| start.year() == year as i32);
-        let name = if changed && weeks.len() as i64 - last_label >= if year.is_some() { 1 } else { 3 } {
-            Some(
-                start
-                    .format(if year.is_some() { "%b" } else { "%b %Y" })
-                    .to_string(),
-            )
-        } else {
-            None
-        };
-        if name.is_some() {
+        let changed = current_month != Some(start.month()) && start >= period_start;
+        if changed && weeks.len() as i64 - last_label >= if year.is_some() { 1 } else { 3 } {
+            let first = start.with_day(1).unwrap();
+            let name = if month_labels.is_empty() && year.is_none() {
+                start.format("%b %Y").to_string()
+            } else {
+                start.format("%b").to_string()
+            };
+            month_labels.push((name, (first - grid_start).num_days()));
             last_label = weeks.len() as i64;
         }
         current_month = Some(start.month());
-        weeks.push((week, name));
+        weeks.push(week);
     }
+    let span_days = (weeks.len() * 7) as f64;
+    let month_labels: Vec<(String, f64)> = month_labels
+        .into_iter()
+        .map(|(name, days)| (name, days as f64 / span_days * 100.0))
+        .collect();
 
     let mut heat_rows: Vec<(String, String, Vec<Json>)> = Vec::new();
     let mut month = period_start;
@@ -390,6 +394,7 @@ fn build_stats(
         "koreader_pages": koreader_pages,
         "missing": missing,
         "weeks": weeks,
+        "month_labels": month_labels,
         "heat_rows": heat_rows,
         "top": top,
         "best": best.and_then(|row| Some((integer(row, "pages")?, label(&text(row, "day")?)))),
