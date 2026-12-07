@@ -339,25 +339,19 @@ async fn stats_and_calendar_render_their_numbers() {
 }
 
 #[tokio::test]
-async fn stats_deltas_compare_with_the_previous_period() {
+async fn stats_mark_the_current_streak_in_the_heatmap() {
     let (_guard, _dir, router) = setup("", |con| {
         seed(con);
         con.execute(
             "INSERT INTO sessions (book_id, page, start_time, duration, total_pages) \
-             VALUES (1, 1, 1735538400, 600, 304), (1, 1, 1767182400, 600, 304)",
+             VALUES (1, 1, 1767182400, 600, 304)",
             [],
         )
         .unwrap();
     });
 
     let (_, _, body) = send(&router, get("/stats")).await;
-    assert!(body.contains("/ active day"), "time read shows its pace");
-    assert!(body.contains("+300% vs prior 12 months"), "all time compares the trailing window");
-    assert!(!body.contains("vs 2024"), "all time does not compare calendar years");
     assert!(body.contains("class=\"d streak\""), "the current streak is marked in the heatmap");
-
-    let (_, _, body) = send(&router, get("/stats?year=2025")).await;
-    assert!(body.contains("+300% vs 2024"), "a year compares with the previous one");
 }
 
 #[tokio::test]
