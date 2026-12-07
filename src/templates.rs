@@ -163,7 +163,7 @@ fn commas(n: i64) -> String {
     }
 }
 
-fn read_hm(seconds: i64) -> String {
+pub(crate) fn read_hm(seconds: i64) -> String {
     let (h, m) = (seconds / 3600, seconds % 3600 / 60);
     if h != 0 && m != 0 {
         format!("{h}h {m:02}min")

@@ -24,6 +24,8 @@ pub fn router() -> Router {
     };
     Router::new()
         .route("/", get(crate::books::index))
+        .route("/stats", get(crate::stats::stats))
+        .route("/calendar", get(crate::stats::calendar))
         .route("/api/books.json", get(crate::api::books_json))
         .route("/api/search", get(crate::api::search))
         .route("/db/download", get(crate::api::download_db))

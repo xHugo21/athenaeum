@@ -275,7 +275,7 @@ fn sql_to_json(value: SqlValue) -> Value {
     }
 }
 
-fn rows(mut stmt: rusqlite::Statement<'_>, params: impl rusqlite::Params) -> rusqlite::Result<Vec<Value>> {
+pub(crate) fn rows(mut stmt: rusqlite::Statement<'_>, params: impl rusqlite::Params) -> rusqlite::Result<Vec<Value>> {
     let columns: Vec<String> = stmt.column_names().iter().map(|c| c.to_string()).collect();
     let mut result = stmt.query(params)?;
     let mut out = Vec::new();
@@ -289,19 +289,19 @@ fn rows(mut stmt: rusqlite::Statement<'_>, params: impl rusqlite::Params) -> rus
     Ok(out)
 }
 
-fn first_row(mut stmt: rusqlite::Statement<'_>, params: impl rusqlite::Params) -> rusqlite::Result<Option<Value>> {
+pub(crate) fn first_row(mut stmt: rusqlite::Statement<'_>, params: impl rusqlite::Params) -> rusqlite::Result<Option<Value>> {
     Ok(rows(stmt, params)?.into_iter().next())
 }
 
-fn number(book: &Value, key: &str) -> Option<f64> {
+pub(crate) fn number(book: &Value, key: &str) -> Option<f64> {
     book.get(key).and_then(|value| value.as_f64())
 }
 
-fn integer(book: &Value, key: &str) -> Option<i64> {
+pub(crate) fn integer(book: &Value, key: &str) -> Option<i64> {
     book.get(key).and_then(|value| value.as_i64())
 }
 
-fn text(book: &Value, key: &str) -> Option<String> {
+pub(crate) fn text(book: &Value, key: &str) -> Option<String> {
     book.get(key)
         .and_then(|value| value.as_str())
         .map(str::to_string)

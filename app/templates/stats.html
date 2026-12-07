@@ -144,7 +144,7 @@
       {% for hour, tip in hour_bars %}<rect class="hit" x="{{ hour * 100 / 24 }}" y="0" width="{{ 100 / 24 }}" height="100" data-tip="{{ tip }}"/>{% endfor %}
     </svg>
     <div class="profile-hours">
-      {% for h in range(24) %}<span>{% if h % 6 == 0 %}{{ '%02d' % h }}{% endif %}</span>{% endfor %}
+      {% for h in range(24) %}<span>{% if h % 6 == 0 %}{{ '%02d' | format(h) }}{% endif %}</span>{% endfor %}
     </div>
     {% endif %}
   </div>

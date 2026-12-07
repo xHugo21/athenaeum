@@ -9,4 +9,5 @@ pub mod db;
 pub mod koreader;
 pub mod lifespan;
 pub mod reading;
+pub mod stats;
 pub mod templates;

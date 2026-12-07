@@ -53,6 +53,15 @@ pub fn static_v() -> i64 {
     newest
 }
 
+pub fn today() -> chrono::NaiveDate {
+    use chrono::TimeZone;
+    chrono::Local
+        .timestamp_opt(now(), 0)
+        .single()
+        .map(|stamp| stamp.date_naive())
+        .unwrap_or_default()
+}
+
 pub fn now() -> i64 {
     if let Some(pinned) = env::var("ATHENAEUM_NOW").ok().and_then(|v| v.parse().ok()) {
         return pinned;
