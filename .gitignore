@@ -8,6 +8,5 @@ PRODUCT.md
 DESIGN.md
 *.db-*
 
-tests/fixtures/migrations-local/
 /target
 tests/fixtures/reading-local/
