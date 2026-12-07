@@ -46,7 +46,7 @@
     </form>
     <div class="meta-cover">
       <span class="label">Cover</span>
-      {% set fixed_cover = cover_ts and (b['cover_custom'] or not b['isbn']) %}
+      {% set fixed_cover = cover_ts %}
       {% with preview_title=b['title'], preview_author=b['author'] or '', preview_src=('/covers/' ~ b['id'] ~ '.jpg?v=' ~ cover_ts) if fixed_cover else '' %}
         {% include "_cover_preview.html" %}
       {% endwith %}

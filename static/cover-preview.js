@@ -8,6 +8,7 @@
     const isbnInput = opts.isbnInput;
     const titleInput = opts.titleInput;
     const authorInput = opts.authorInput;
+    const start = isbnInput?.value || '';
     let override = '';
 
     function paint() {
@@ -15,9 +16,10 @@
       authorEl.textContent = (authorInput?.value || '').trim();
       const isbn = (isbnInput?.value || '').replace(/[^0-9Xx]/g, '');
       const hasIsbn = isbn.length === 10 || isbn.length === 13;
-      const src = fixed || override || (hasIsbn
+      const typed = isbnInput && isbnInput.value !== start;
+      const src = override || (typed && hasIsbn
         ? `https://covers.openlibrary.org/b/isbn/${isbn}-M.jpg?default=false`
-        : '');
+        : '') || fixed || '';
       if (!src) {
         img.hidden = true;
         img.removeAttribute('src');
