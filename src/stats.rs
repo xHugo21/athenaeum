@@ -192,7 +192,7 @@ fn build_stats(
             months
         }
     };
-    let month_bars: Vec<(String, i64, String)> = months
+    let month_bars: Vec<(String, i64, String, String)> = months
         .iter()
         .map(|month| {
             let key = month.format("%Y-%m").to_string();
@@ -207,10 +207,15 @@ fn build_stats(
                     read_hm(secs)
                 )
             };
-            (month.format("%b").to_string(), secs, tip)
+            (
+                month.format("%b").to_string(),
+                secs,
+                short_time(secs),
+                tip,
+            )
         })
         .collect();
-    let wd_bars: Vec<(String, i64, String)> = DAY_NAMES
+    let wd_bars: Vec<(String, i64, String, String)> = DAY_NAMES
         .iter()
         .enumerate()
         .map(|(index, label)| {
@@ -222,7 +227,7 @@ fn build_stats(
             } else {
                 format!("{label} · {} average across {count} day{plural}", read_hm(avg))
             };
-            (label.to_string(), avg, tip)
+            (label.to_string(), avg, short_time(avg), tip)
         })
         .collect();
     let hour_bars: Vec<(i64, String)> = hour_secs
@@ -298,8 +303,8 @@ fn build_stats(
         previous = Some(day);
     }
 
-    let max_month = month_bars.iter().map(|(_, secs, _)| *secs).max().unwrap_or(0).max(1);
-    let max_wd = wd_bars.iter().map(|(_, secs, _)| *secs).max().unwrap_or(0).max(1);
+    let max_month = month_bars.iter().map(|(_, secs, _, _)| *secs).max().unwrap_or(0).max(1);
+    let max_wd = wd_bars.iter().map(|(_, secs, _, _)| *secs).max().unwrap_or(0).max(1);
     let day_map: HashMap<String, (i64, i64)> = days
         .iter()
         .filter_map(|row| {
@@ -630,6 +635,14 @@ fn parse_day(day: &str) -> Option<NaiveDate> {
 
 fn date_label(date: NaiveDate) -> String {
     format!("{} {}", date.day(), date.format("%b %Y"))
+}
+
+fn short_time(seconds: i64) -> String {
+    if seconds < 3600 {
+        format!("{}m", seconds / 60)
+    } else {
+        format!("{}h", seconds / 3600)
+    }
 }
 
 fn day_tip(day: NaiveDate, seconds: i64, pages: i64) -> String {

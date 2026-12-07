@@ -108,9 +108,9 @@
       <h2>Monthly reading</h2>
       <div class="cap">Hours read per month, {{ year or 'last twelve months' }}</div>
       <div class="bars">
-        {% for label, secs, tip in month_bars %}
+        {% for label, secs, value, tip in month_bars %}
         <div class="col{% if not secs %} zero{% endif %}" data-tip="{{ tip }}">
-          <b class="num">{% if secs %}{{ (secs / 3600) | round(1) | int }}h{% endif %}</b>
+          <b class="num">{% if secs %}{{ value }}{% endif %}</b>
           <div class="plot"><div class="bar" style="height:{{ (secs / max_month * 100) | round(1) }}%"></div></div>
           <span>{{ label }}</span>
         </div>
@@ -121,9 +121,9 @@
       <h2>Average per weekday</h2>
       <div class="cap">When the reading actually happens</div>
       <div class="bars">
-        {% for label, secs, tip in wd_bars %}
+        {% for label, secs, value, tip in wd_bars %}
         <div class="col{% if not secs %} zero{% endif %}" data-tip="{{ tip }}">
-          <b class="num">{% if secs %}{{ (secs / 60) | round(0) | int }}m{% endif %}</b>
+          <b class="num">{% if secs %}{{ value }}{% endif %}</b>
           <div class="plot"><div class="bar" style="height:{{ (secs / max_wd * 100) | round(1) }}%"></div></div>
           <span>{{ label }}</span>
         </div>
