@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use axum::extract::Query;
 use axum::http::header::{HeaderValue, CACHE_CONTROL, CONTENT_DISPOSITION, CONTENT_TYPE};
 use axum::response::{IntoResponse, Response};
+use serde::Deserialize;
 use serde_json::{json, Value};
 
 use crate::db::{self, DbError};
@@ -106,12 +107,16 @@ pub fn upstream(url: &str) -> String {
     }
 }
 
-pub async fn get_bytes(url: &str) -> Option<Vec<u8>> {
-    let response = client().get(upstream(url)).send().await.ok()?;
+async fn fetch(url: &str, params: &[(&str, &str)]) -> Option<Vec<u8>> {
+    let response = client().get(upstream(url)).query(params).send().await.ok()?;
     if !response.status().is_success() {
         return None;
     }
     response.bytes().await.ok().map(|bytes| bytes.to_vec())
+}
+
+pub async fn get_bytes(url: &str) -> Option<Vec<u8>> {
+    fetch(url, &[]).await
 }
 
 fn client() -> reqwest::Client {
@@ -121,65 +126,80 @@ fn client() -> reqwest::Client {
         .expect("http client")
 }
 
-async fn get_json(url: &str, params: &[(&str, &str)]) -> Option<Value> {
-    let response = client().get(upstream(url)).query(params).send().await.ok()?;
-    if !response.status().is_success() {
-        return None;
+#[derive(Deserialize)]
+struct OlEntry {
+    #[serde(default)]
+    details: OlDetails,
+}
+
+#[derive(Default, Deserialize)]
+struct OlDetails {
+    #[serde(default)]
+    title: Option<String>,
+    #[serde(default)]
+    authors: Vec<OlName>,
+    #[serde(default)]
+    publishers: Vec<OlName>,
+    #[serde(default)]
+    publish_date: Option<String>,
+    #[serde(default)]
+    number_of_pages: Option<i64>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum OlName {
+    Named { name: Option<String> },
+    Plain(String),
+}
+
+impl OlName {
+    fn text(&self) -> Option<String> {
+        match self {
+            OlName::Named { name } => name.clone(),
+            OlName::Plain(text) => Some(text.clone()),
+        }
     }
-    response.json().await.ok()
 }
 
 pub async fn fetch_metadata(isbn: &str) -> Value {
     let bibkey = format!("ISBN:{isbn}");
-    let Some(body) = get_json(
+    let body = fetch(
         "https://openlibrary.org/api/books",
         &[("bibkeys", &bibkey), ("format", "json"), ("jscmd", "details")],
     )
-    .await
-    else {
+    .await;
+    body.map(|body| parse_metadata(&body, &bibkey))
+        .unwrap_or_else(|| json!({}))
+}
+
+pub fn parse_metadata(body: &[u8], bibkey: &str) -> Value {
+    let Ok(entries) = serde_json::from_slice::<HashMap<String, OlEntry>>(body) else {
         return json!({});
     };
-    let details = body
-        .get(&bibkey)
-        .and_then(|entry| entry.get("details"))
-        .cloned()
-        .unwrap_or_else(|| json!({}));
-    let authors = details
-        .get("authors")
-        .and_then(|value| value.as_array())
-        .map(|items| {
-            items
-                .iter()
-                .filter_map(|item| item.get("name").and_then(|name| name.as_str()))
-                .collect::<Vec<_>>()
-                .join(", ")
-        })
-        .filter(|value| !value.is_empty());
-    let publishers = details
-        .get("publishers")
-        .and_then(|value| value.as_array())
-        .map(|items| {
-            items
-                .iter()
-                .filter_map(|item| item.as_str())
-                .collect::<Vec<_>>()
-                .join(", ")
-        })
-        .filter(|value| !value.is_empty());
-    let year = details
-        .get("publish_date")
-        .and_then(|value| value.as_str())
-        .and_then(|value| {
-            value
-                .split(|c: char| !c.is_ascii_digit())
-                .find(|part| part.len() == 4)
-                .map(|part| part.to_string())
-        });
+    let Some(entry) = entries.get(bibkey) else {
+        return json!({});
+    };
+    let details = &entry.details;
+    let joined = |names: &[OlName]| {
+        let joined = names
+            .iter()
+            .filter_map(OlName::text)
+            .collect::<Vec<_>>()
+            .join(", ");
+        (!joined.is_empty()).then_some(joined)
+    };
+    let year = details.publish_date.as_deref().and_then(|value| {
+        value
+            .split(|c: char| !c.is_ascii_digit())
+            .find(|part| part.len() == 4)
+            .map(str::to_string)
+    });
     json!({
-        "title": details.get("title").cloned().unwrap_or(Value::Null),
-        "author": authors,
-        "pages": details.get("number_of_pages").cloned().unwrap_or(Value::Null),
-        "publisher": publishers,
+        "title": details.title,
+        "author": joined(&details.authors),
+        "pages": details.number_of_pages,
+        "publisher": joined(&details.publishers),
         "year": year,
     })
 }
@@ -199,6 +219,28 @@ async fn openlibrary_isbn(isbn: &str) -> Vec<Value> {
         "publisher": meta["publisher"],
         "year": meta["year"],
     })]
+}
+
+#[derive(Deserialize)]
+struct OlSearch {
+    #[serde(default)]
+    docs: Vec<OlDoc>,
+}
+
+#[derive(Deserialize)]
+struct OlDoc {
+    #[serde(default)]
+    title: Option<String>,
+    #[serde(default)]
+    isbn: Vec<String>,
+    #[serde(default)]
+    cover_i: Option<i64>,
+    #[serde(default)]
+    author_name: Vec<String>,
+    #[serde(default)]
+    number_of_pages_median: Option<i64>,
+    #[serde(default)]
+    first_publish_year: Option<i64>,
 }
 
 async fn openlibrary_search(query: &str, lang: &str) -> Vec<Value> {
@@ -221,60 +263,97 @@ async fn openlibrary_search(query: &str, lang: &str) -> Vec<Value> {
     if !language.is_empty() {
         params.push(("language", language));
     }
-    let Some(body) = get_json("https://openlibrary.org/search.json", &params).await else {
+    let Some(body) = fetch("https://openlibrary.org/search.json", &params).await else {
+        return Vec::new();
+    };
+    parse_openlibrary_search(&body)
+}
+
+pub fn parse_openlibrary_search(body: &[u8]) -> Vec<Value> {
+    let Ok(search) = serde_json::from_slice::<OlSearch>(body) else {
         return Vec::new();
     };
     let mut out = Vec::new();
-    for doc in body
-        .get("docs")
-        .and_then(|value| value.as_array())
-        .cloned()
-        .unwrap_or_default()
-    {
-        let Some(title) = doc.get("title").and_then(|value| value.as_str()) else {
+    for doc in search.docs {
+        let Some(title) = doc.title else {
             continue;
         };
         let isbn = doc
-            .get("isbn")
-            .and_then(|value| value.as_array())
-            .and_then(|items| {
-                items
-                    .iter()
-                    .filter_map(|item| item.as_str())
-                    .map(clean_isbn)
-                    .find(|clean| clean.len() == 10 || clean.len() == 13)
-            })
+            .isbn
+            .iter()
+            .map(String::as_str)
+            .map(clean_isbn)
+            .find(|clean| clean.len() == 10 || clean.len() == 13)
             .unwrap_or_default();
-        let cover = match doc.get("cover_i").and_then(|value| value.as_i64()) {
+        let cover = match doc.cover_i {
             Some(id) => format!("https://covers.openlibrary.org/b/id/{id}-M.jpg?default=false"),
             None if !isbn.is_empty() => {
                 format!("https://covers.openlibrary.org/b/isbn/{isbn}-M.jpg?default=false")
             }
             None => String::new(),
         };
-        let author = doc
-            .get("author_name")
-            .and_then(|value| value.as_array())
-            .map(|items| {
-                items
-                    .iter()
-                    .filter_map(|item| item.as_str())
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            })
-            .unwrap_or_default();
+        let author = doc.author_name.join(", ");
         out.push(json!({
             "source": "Open Library",
             "title": title,
             "author": author,
             "isbn": isbn,
-            "pages": doc.get("number_of_pages_median").cloned().unwrap_or(Value::Null),
+            "pages": doc.number_of_pages_median,
             "publisher": Value::Null,
-            "year": doc.get("first_publish_year").cloned().unwrap_or(Value::Null),
+            "year": doc.first_publish_year,
             "cover": cover,
         }));
     }
     out
+}
+
+#[derive(Deserialize)]
+struct GbVolumes {
+    #[serde(default)]
+    items: Vec<GbItem>,
+}
+
+#[derive(Deserialize)]
+struct GbItem {
+    #[serde(default)]
+    #[serde(rename = "volumeInfo")]
+    volume_info: GbInfo,
+}
+
+#[derive(Default, Deserialize)]
+struct GbInfo {
+    #[serde(default)]
+    title: Option<String>,
+    #[serde(default)]
+    #[serde(rename = "industryIdentifiers")]
+    industry_identifiers: Vec<GbIdentifier>,
+    #[serde(default)]
+    #[serde(rename = "imageLinks")]
+    image_links: GbImages,
+    #[serde(default)]
+    authors: Vec<String>,
+    #[serde(default)]
+    #[serde(rename = "publishedDate")]
+    published_date: Option<String>,
+    #[serde(default)]
+    #[serde(rename = "pageCount")]
+    page_count: Option<i64>,
+    #[serde(default)]
+    publisher: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct GbIdentifier {
+    #[serde(rename = "type")]
+    kind: String,
+    #[serde(default)]
+    identifier: String,
+}
+
+#[derive(Default, Deserialize)]
+struct GbImages {
+    #[serde(default)]
+    thumbnail: Option<String>,
 }
 
 pub async fn google_books_search(query: &str, lang: &str) -> Vec<Value> {
@@ -286,60 +365,45 @@ pub async fn google_books_search(query: &str, lang: &str) -> Vec<Value> {
     if !lang.is_empty() {
         params.push(("langRestrict", lang));
     }
-    let Some(body) = get_json("https://www.googleapis.com/books/v1/volumes", &params).await else {
+    let Some(body) = fetch("https://www.googleapis.com/books/v1/volumes", &params).await else {
+        return Vec::new();
+    };
+    parse_google_volumes(&body)
+}
+
+pub fn parse_google_volumes(body: &[u8]) -> Vec<Value> {
+    let Ok(volumes) = serde_json::from_slice::<GbVolumes>(body) else {
         return Vec::new();
     };
     let mut out = Vec::new();
-    for item in body
-        .get("items")
-        .and_then(|value| value.as_array())
-        .cloned()
-        .unwrap_or_default()
-    {
-        let info = item.get("volumeInfo").cloned().unwrap_or_else(|| json!({}));
-        let Some(title) = info.get("title").and_then(|value| value.as_str()) else {
+    for item in volumes.items {
+        let info = item.volume_info;
+        let Some(title) = info.title else {
             continue;
         };
         let isbn = info
-            .get("industryIdentifiers")
-            .and_then(|value| value.as_array())
-            .and_then(|items| {
-                items
-                    .iter()
-                    .find(|item| item.get("type").and_then(|t| t.as_str()) == Some("ISBN_13"))
-                    .and_then(|item| item.get("identifier").and_then(|i| i.as_str()))
-            })
-            .unwrap_or("")
-            .to_string();
-        let cover = info
-            .get("imageLinks")
-            .and_then(|value| value.get("thumbnail"))
-            .and_then(|value| value.as_str())
-            .unwrap_or("")
-            .replace("http://", "https://");
-        let author = info
-            .get("authors")
-            .and_then(|value| value.as_array())
-            .map(|items| {
-                items
-                    .iter()
-                    .filter_map(|item| item.as_str())
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            })
+            .industry_identifiers
+            .iter()
+            .find(|identifier| identifier.kind == "ISBN_13")
+            .map(|identifier| identifier.identifier.clone())
             .unwrap_or_default();
+        let cover = info
+            .image_links
+            .thumbnail
+            .unwrap_or_default()
+            .replace("http://", "https://");
         let year = info
-            .get("publishedDate")
-            .and_then(|value| value.as_str())
+            .published_date
+            .as_deref()
             .map(|value| value.chars().take(4).collect::<String>())
             .filter(|value| !value.is_empty());
         out.push(json!({
             "source": "Google Books",
             "title": title,
-            "author": author,
+            "author": info.authors.join(", "),
             "isbn": isbn,
-            "pages": info.get("pageCount").cloned().unwrap_or(Value::Null),
-            "publisher": info.get("publisher").cloned().unwrap_or(Value::Null),
+            "pages": info.page_count,
+            "publisher": info.publisher,
             "year": year,
             "cover": cover,
         }));
