@@ -308,6 +308,9 @@ async fn stats_and_calendar_render_their_numbers() {
     assert!(body.contains("<div class=\"v num\">152</div>"), "KOReader pages read");
     assert!(body.contains("1 book not counted"), "missing print page counts");
     assert!(body.contains("in the last twelve months"));
+    assert!(body.contains("data-tip=\"Dec 2025 · 30min"), "a month bar names its month and time");
+    assert!(body.contains("average across 1 day\""), "a weekday bar says what it averages");
+    assert!(body.contains("data-tip=\"30 Dec 2025 · 30 min"), "a heatmap day states its time");
 
     let (_, _, body) = send(&router, get("/stats?year=2025")).await;
     assert!(body.contains("in 2025"));

@@ -108,8 +108,8 @@
       <h2>Monthly reading</h2>
       <div class="cap">Hours read per month, {{ year or 'last twelve months' }}</div>
       <div class="bars">
-        {% for label, secs in month_bars %}
-        <div class="col{% if not secs %} zero{% endif %}">
+        {% for label, secs, tip in month_bars %}
+        <div class="col{% if not secs %} zero{% endif %}" data-tip="{{ tip }}">
           <b class="num">{% if secs %}{{ (secs / 3600) | round(1) | int }}h{% endif %}</b>
           <div class="plot"><div class="bar" style="height:{{ (secs / max_month * 100) | round(1) }}%"></div></div>
           <span>{{ label }}</span>
@@ -121,8 +121,8 @@
       <h2>Average per weekday</h2>
       <div class="cap">When the reading actually happens</div>
       <div class="bars">
-        {% for label, secs in wd_bars %}
-        <div class="col{% if not secs %} zero{% endif %}">
+        {% for label, secs, tip in wd_bars %}
+        <div class="col{% if not secs %} zero{% endif %}" data-tip="{{ tip }}">
           <b class="num">{% if secs %}{{ (secs / 60) | round(0) | int }}m{% endif %}</b>
           <div class="plot"><div class="bar" style="height:{{ (secs / max_wd * 100) | round(1) }}%"></div></div>
           <span>{{ label }}</span>
@@ -168,8 +168,8 @@
       {% for day in wk %}
         {% if day %}
         <div class="d"
-             data-tip="{{ day[0] }} · {{ (day[1] / 60) | round(0) | int }} min, {{ day[2] }} KOReader pages"
-             style="background:color-mix(in srgb, var(--accent) {{ day[3] * 100 }}%, var(--surface-2))"></div>
+             data-tip="{{ day[0] }}"
+             style="background:color-mix(in srgb, var(--accent) {{ day[1] * 100 }}%, var(--surface-2))"></div>
         {% else %}
         <div class="d off" aria-hidden="true"></div>
         {% endif %}
@@ -222,16 +222,36 @@
     tip.style.left = Math.max(8, Math.min(e.clientX + 14, innerWidth - t.width - 8)) + 'px';
     tip.style.top = Math.max(8, e.clientY - t.height - 14) + 'px';
   };
+  let pinned = false;
+  const hide = () => {
+    tip.classList.remove('on');
+    pinned = false;
+  };
+  const show = (cell, e) => {
+    tip.textContent = cell.dataset.tip;
+    tip.classList.add('on');
+    place(e);
+  };
   for (const cell of document.querySelectorAll('[data-tip]')) {
-    cell.addEventListener('mouseenter', e => {
-      tip.textContent = cell.dataset.tip;
-      tip.classList.add('on');
-      place(e);
+    cell.addEventListener('pointerenter', e => {
+      if (e.pointerType === 'mouse' && !pinned) show(cell, e);
     });
-    cell.addEventListener('mousemove', place);
-    cell.addEventListener('mouseleave', () => tip.classList.remove('on'));
+    cell.addEventListener('pointermove', e => {
+      if (e.pointerType === 'mouse' && !pinned) place(e);
+    });
+    cell.addEventListener('pointerleave', () => {
+      if (!pinned) tip.classList.remove('on');
+    });
+    cell.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'mouse') return;
+      pinned = true;
+      show(cell, e);
+    });
   }
-  document.querySelector('.heat-scroll')?.addEventListener('scroll', () => tip.classList.remove('on'));
+  document.addEventListener('pointerdown', e => {
+    if (!e.target.closest('[data-tip]')) hide();
+  }, true);
+  addEventListener('scroll', hide, { capture: true, passive: true });
 </script>
 {% endif %}
 {% endblock %}

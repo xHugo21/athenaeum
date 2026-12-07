@@ -157,6 +157,7 @@ fn build_stats(
     let longest = argmax_first(&days, |row| integer(row, "seconds").unwrap_or(0));
 
     let mut month_secs: HashMap<String, i64> = HashMap::new();
+    let mut month_pages: HashMap<String, i64> = HashMap::new();
     let mut wd_secs = [0i64; 7];
     let mut wd_count = [0i64; 7];
     for row in &days {
@@ -165,7 +166,9 @@ fn build_stats(
         };
         let seconds = integer(row, "seconds").unwrap_or(0);
         if day.len() >= 7 {
-            *month_secs.entry(day[..7].to_string()).or_insert(0) += seconds;
+            let month = day[..7].to_string();
+            *month_secs.entry(month.clone()).or_insert(0) += seconds;
+            *month_pages.entry(month).or_insert(0) += integer(row, "pages").unwrap_or(0);
         }
         if let Some(date) = parse_day(&day) {
             let weekday = date.weekday().num_days_from_monday() as usize;
@@ -189,25 +192,37 @@ fn build_stats(
             months
         }
     };
-    let month_bars: Vec<(String, i64)> = months
+    let month_bars: Vec<(String, i64, String)> = months
         .iter()
         .map(|month| {
             let key = month.format("%Y-%m").to_string();
-            (
-                month.format("%b").to_string(),
-                month_secs.get(&key).copied().unwrap_or(0),
-            )
+            let secs = month_secs.get(&key).copied().unwrap_or(0);
+            let pages = month_pages.get(&key).copied().unwrap_or(0);
+            let tip = if secs == 0 {
+                format!("{} · no reading", month.format("%b %Y"))
+            } else {
+                format!(
+                    "{} · {} · {pages} KOReader pages",
+                    month.format("%b %Y"),
+                    read_hm(secs)
+                )
+            };
+            (month.format("%b").to_string(), secs, tip)
         })
         .collect();
-    let wd_bars: Vec<(String, i64)> = DAY_NAMES
+    let wd_bars: Vec<(String, i64, String)> = DAY_NAMES
         .iter()
         .enumerate()
         .map(|(index, label)| {
             let count = wd_count[index];
-            (
-                label.to_string(),
-                if count != 0 { wd_secs[index] / count } else { 0 },
-            )
+            let avg = if count != 0 { wd_secs[index] / count } else { 0 };
+            let plural = if count == 1 { "" } else { "s" };
+            let tip = if count == 0 {
+                format!("{label} · no reading yet")
+            } else {
+                format!("{label} · {} average across {count} day{plural}", read_hm(avg))
+            };
+            (label.to_string(), avg, tip)
         })
         .collect();
     let hour_bars: Vec<(i64, String)> = hour_secs
@@ -283,8 +298,8 @@ fn build_stats(
         previous = Some(day);
     }
 
-    let max_month = month_bars.iter().map(|(_, secs)| *secs).max().unwrap_or(0).max(1);
-    let max_wd = wd_bars.iter().map(|(_, secs)| *secs).max().unwrap_or(0).max(1);
+    let max_month = month_bars.iter().map(|(_, secs, _)| *secs).max().unwrap_or(0).max(1);
+    let max_wd = wd_bars.iter().map(|(_, secs, _)| *secs).max().unwrap_or(0).max(1);
     let day_map: HashMap<String, (i64, i64)> = days
         .iter()
         .filter_map(|row| {
@@ -315,18 +330,10 @@ fn build_stats(
         let start = cursor;
         let mut week = Vec::with_capacity(7);
         for _ in 0..7 {
-            match day_map.get(&cursor.format("%Y-%m-%d").to_string()) {
-                Some((seconds, pages)) => {
-                    let alpha = round2((*seconds as f64 / max_secs as f64).max(0.25));
-                    week.push(json!([
-                        cursor.format(DATE_FMT).to_string(),
-                        seconds,
-                        pages,
-                        alpha
-                    ]));
-                }
-                None => week.push(Json::Null),
-            }
+            week.push(match day_map.get(&cursor.format("%Y-%m-%d").to_string()) {
+                Some((seconds, pages)) => heat_cell(cursor, *seconds, *pages, max_secs),
+                None => Json::Null,
+            });
             cursor += Duration::days(1);
         }
         let changed = current_month != Some(start.month())
@@ -623,6 +630,21 @@ fn parse_day(day: &str) -> Option<NaiveDate> {
 
 fn date_label(date: NaiveDate) -> String {
     format!("{} {}", date.day(), date.format("%b %Y"))
+}
+
+fn day_tip(day: NaiveDate, seconds: i64, pages: i64) -> String {
+    format!(
+        "{} · {} min, {pages} KOReader pages",
+        day.format(DATE_FMT),
+        (seconds as f64 / 60.0).round() as i64
+    )
+}
+
+fn heat_cell(day: NaiveDate, seconds: i64, pages: i64, max_secs: i64) -> Json {
+    json!([
+        day_tip(day, seconds, pages),
+        round2((seconds as f64 / max_secs as f64).max(0.25)),
+    ])
 }
 
 fn last_day_of_month(day: NaiveDate) -> NaiveDate {
