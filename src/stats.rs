@@ -240,11 +240,7 @@ fn build_stats(
             )
         })
         .collect();
-    let peak_hour = hour_secs
-        .iter()
-        .enumerate()
-        .fold(0, |best, (index, value)| if *value > hour_secs[best] { index } else { best });
-    let max_hour = hour_secs[peak_hour].max(1);
+    let max_hour = hour_secs.iter().copied().max().unwrap_or(0).max(1);
     let points: Vec<(f64, f64)> = hour_secs
         .iter()
         .enumerate()
@@ -402,7 +398,6 @@ fn build_stats(
         "month_bars": month_bars,
         "max_month": max_month,
         "max_hour": max_hour,
-        "peak_hour": peak_hour,
         "hour_bars": hour_bars,
         "profile": profile,
         "profile_area": profile_area,

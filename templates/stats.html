@@ -4,7 +4,6 @@
 <style>
   .chart-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px; }
   .chart h2 { font-size: 14px; }
-  .chart .cap { font-size: 12px; color: var(--muted); margin-top: 2px; }
   .bars { display: flex; align-items: flex-end; gap: 5px; margin-top: 18px; border-bottom: 1px solid var(--line); padding-bottom: 1px; }
   .col { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; position: relative; }
   .plot { height: 132px; display: flex; align-items: flex-end; }
@@ -108,7 +107,6 @@
   <div class="chart-grid">
     <div class="chart">
       <h2>Monthly reading</h2>
-      <div class="cap">Hours read per month, {{ year or 'last twelve months' }}</div>
       <div class="bars">
         {% for label, secs, value, tip in month_bars %}
         <div class="col{% if not secs %} zero{% endif %}" data-tip="{{ tip }}">
@@ -121,7 +119,6 @@
     </div>
     <div class="chart">
       <h2>Average per weekday</h2>
-      <div class="cap">When the reading actually happens</div>
       <div class="bars">
         {% for label, secs, value, tip in wd_bars %}
         <div class="col{% if not secs %} zero{% endif %}" data-tip="{{ tip }}">
@@ -137,8 +134,7 @@
 
 <section class="section">
   <div class="chart">
-    <h2>Time of day</h2>
-    <div class="cap">Hours read at each hour of the day, {{ year or 'all time' }} · peak {{ '%02d' | format(peak_hour) }}:00 with {{ (max_hour / 3600) | round(0) | int }}h</div>
+    <h2>Hours read by time of day</h2>
     {% if max_hour > 1 %}
     <svg class="profile" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Hours read at each hour of the day">
       <path class="fill" d="{{ profile_area }}"/>
@@ -156,10 +152,7 @@
 {% for wk in weeks %}{% for day in wk %}{% if day %}{% set hc.days = hc.days + 1 %}{% endif %}{% endfor %}{% endfor %}
 <section class="section">
   <div class="section-head">
-    <div>
-      <h2>Reading activity</h2>
-      <div class="cap" style="font-size:12px;color:var(--muted);margin-top:2px">{{ hc.days }} days read {{ span }} · darker means more time</div>
-    </div>
+    <h2>Reading activity</h2>
     <a class="btn sm" href="/calendar">Calendar</a>
   </div>
   <div class="heat-scroll">
