@@ -5,8 +5,9 @@ import sqlite3
 import threading
 from datetime import date, timedelta
 
+import httpx
 import pytest
-from app import main
+from app import api, books, config, covers
 from app.koreader import parse_koreader
 from app.main import app, db, migrate
 from fastapi.testclient import TestClient
@@ -182,7 +183,7 @@ def test_import_finishes_books_past_95_percent(client):
 
 def test_manual_add_with_isbn(client, monkeypatch):
     monkeypatch.setattr(
-        main.httpx,
+        httpx,
         "get",
         lambda *a, **k: FakeResp(
             {
@@ -223,7 +224,7 @@ def test_manual_add_with_isbn(client, monkeypatch):
 
 def test_set_isbn_fills_pages_for_manual_add(client, monkeypatch):
     monkeypatch.setattr(
-        main.httpx,
+        httpx,
         "get",
         lambda *a, **k: FakeResp(
             {
@@ -248,8 +249,8 @@ def test_set_isbn_fills_pages_for_manual_add(client, monkeypatch):
 
 
 def test_add_book_keeps_the_metadata_source(client, monkeypatch):
-    monkeypatch.setattr(main, "fetch_metadata", lambda isbn: {})
-    monkeypatch.setattr(main, "fetch_cover", lambda *a: None)
+    monkeypatch.setattr(books, "fetch_metadata", lambda isbn: {})
+    monkeypatch.setattr(books, "fetch_cover", lambda *a: None)
     client.post(
         "/books",
         data={"title": "Dune", "isbn": "9780441013593", "source": "Google Books"},
@@ -260,8 +261,8 @@ def test_add_book_keeps_the_metadata_source(client, monkeypatch):
 
 
 def test_edit_book_updates_and_preserves_the_metadata_source(client, monkeypatch):
-    monkeypatch.setattr(main, "fetch_metadata", lambda isbn: {})
-    monkeypatch.setattr(main, "fetch_cover", lambda *a: None)
+    monkeypatch.setattr(books, "fetch_metadata", lambda isbn: {})
+    monkeypatch.setattr(books, "fetch_cover", lambda *a: None)
     client.post("/books", data={"title": "Dune", "source": "Open Library"}, follow_redirects=False)
     client.post("/books/1/edit", data={"title": "Dune", "source": "Google Books"}, follow_redirects=False)
     with sqlite3.connect("athenaeum.db") as c:
@@ -402,7 +403,7 @@ def test_plugin_endpoints_require_the_shared_token(client, monkeypatch):
 
     assert client.post("/api/plugin/import", json=payload).status_code == 200, "no token configured stays open"
 
-    monkeypatch.setattr(main, "PLUGIN_TOKEN", "k3y")
+    monkeypatch.setattr(config, "PLUGIN_TOKEN", "k3y")
     r = client.post("/api/plugin/import", json=payload)
     assert r.status_code == 401 and r.json()["error"] == "Invalid plugin token"
     assert client.post("/api/plugin/import", json=payload, headers={"X-API-Key": "nope"}).status_code == 401
@@ -414,8 +415,8 @@ def test_plugin_endpoints_require_the_shared_token(client, monkeypatch):
 
 
 def test_plugin_token_works_alongside_the_password_gate(client, monkeypatch):
-    monkeypatch.setattr(main, "PASSWORD", "secret")
-    monkeypatch.setattr(main, "PLUGIN_TOKEN", "k3y")
+    monkeypatch.setattr(config, "PASSWORD", "secret")
+    monkeypatch.setattr(config, "PLUGIN_TOKEN", "k3y")
     payload = {"version": "0.3.4", "books": []}
 
     assert client.post("/api/plugin/import", json=payload).status_code == 401
@@ -910,7 +911,7 @@ def test_cover_fetch_runs_after_the_response(client, monkeypatch):
     with sqlite3.connect("athenaeum.db") as c:
         c.execute("UPDATE books SET isbn='9780140328721' WHERE id=1")
     calls = []
-    monkeypatch.setattr(main, "fetch_cover", lambda *a: calls.append(a))
+    monkeypatch.setattr(covers, "fetch_cover", lambda *a: calls.append(a))
     assert client.get("/covers/1.jpg").status_code == 404
     assert calls == [(1, "9780140328721", 0)], "the miss schedules a fetch instead of waiting on it"
 
@@ -924,7 +925,7 @@ def test_cover_fetch_fills_the_file_for_the_next_render(client, monkeypatch):
         status_code = 200
         content = b"\xff\xd8\xff" + b"x" * 2000
 
-    monkeypatch.setattr(main.httpx, "get", lambda *a, **k: Img())
+    monkeypatch.setattr(httpx, "get", lambda *a, **k: Img())
     assert client.get("/covers/1.jpg").status_code == 404
     assert os.path.exists("covers/1.jpg"), "the background task wrote the cover"
     version = re.search(r'/covers/1\.jpg\?v=(\d+)', client.get("/").text)
@@ -938,8 +939,8 @@ def test_add_book_fetches_its_cover_before_rendering(client, monkeypatch):
         status_code = 200
         content = b"\xff\xd8\xff" + b"x" * 2000
 
-    monkeypatch.setattr(main, "fetch_metadata", lambda isbn: {})
-    monkeypatch.setattr(main.httpx, "get", lambda *a, **k: Img())
+    monkeypatch.setattr(books, "fetch_metadata", lambda isbn: {})
+    monkeypatch.setattr(httpx, "get", lambda *a, **k: Img())
     client.post("/books", data={"title": "Matilda", "isbn": "9780140328721"}, follow_redirects=False)
     assert os.path.exists("covers/1.jpg"), "an added book must already have its cover for the next render"
 
@@ -951,8 +952,8 @@ def test_edit_book_fetches_its_cover_before_rendering(client, monkeypatch):
         status_code = 200
         content = b"\xff\xd8\xff" + b"x" * 2000
 
-    monkeypatch.setattr(main, "fetch_metadata", lambda isbn: {})
-    monkeypatch.setattr(main.httpx, "get", lambda *a, **k: Img())
+    monkeypatch.setattr(books, "fetch_metadata", lambda isbn: {})
+    monkeypatch.setattr(httpx, "get", lambda *a, **k: Img())
     client.post("/books/1/edit", data={"title": "Book", "isbn": "9780140328721"}, follow_redirects=False)
     assert os.path.exists("covers/1.jpg"), "saving an ISBN must resolve the cover before the redirect"
 
@@ -974,19 +975,19 @@ def test_cover_falls_back_to_google_books(client, monkeypatch):
         calls.append(url)
         return Img() if "google" in url else Miss()
 
-    monkeypatch.setattr(main.httpx, "get", fake_get)
+    monkeypatch.setattr(httpx, "get", fake_get)
     monkeypatch.setattr(
-        main, "google_books_search", lambda q, lang: [{"cover": "https://books.google.com/cover.jpg"}]
+        covers, "google_books_search", lambda q, lang: [{"cover": "https://books.google.com/cover.jpg"}]
     )
-    main.fetch_cover(1, "9780441013593", 0)
+    covers.fetch_cover(1, "9780441013593", 0)
     assert os.path.exists("covers/1.jpg")
     assert any("google" in url for url in calls), "Open Library missing the cover must not stop the fetch"
 
 
 def test_search_section_can_force_text_lookup(client, monkeypatch):
     calls = []
-    monkeypatch.setattr(main, "openlibrary_isbn", lambda isbn: calls.append(("isbn", isbn)) or [{"title": "By ISBN"}])
-    monkeypatch.setattr(main, "openlibrary_search", lambda q, lang: calls.append(("text", q)) or [{"title": "By text"}])
+    monkeypatch.setattr(api, "openlibrary_isbn", lambda isbn: calls.append(("isbn", isbn)) or [{"title": "By ISBN"}])
+    monkeypatch.setattr(api, "openlibrary_search", lambda q, lang: calls.append(("text", q)) or [{"title": "By text"}])
 
     assert client.get("/api/search?q=9780140328721").json() == [{"title": "By ISBN"}]
     assert client.get("/api/search?q=9780140328721&text=1").json() == [{"title": "By text"}]
@@ -1063,7 +1064,7 @@ def test_day_pages_add_up_when_books_share_page_numbers(workdir):
 
 def test_static_assets_are_public_behind_password(client, monkeypatch):
 
-    monkeypatch.setattr(main, "PASSWORD", "secret")
+    monkeypatch.setattr(config, "PASSWORD", "secret")
     assert client.get("/static/manifest.webmanifest").status_code == 200
     assert client.get("/static/apple-touch-icon-180.png").status_code == 200
     r = client.get("/", follow_redirects=False)
@@ -1361,7 +1362,7 @@ def test_stats_pages_only_koreader_books_with_isbn(client):
 
 
 def test_manual_print_pages_overrides_isbn(client, monkeypatch):
-    monkeypatch.setattr(main, "fetch_cover", lambda *a: None)
+    monkeypatch.setattr(books, "fetch_cover", lambda *a: None)
     with db() as con:
         con.execute(
             "INSERT INTO books (title, isbn, md5, pages_read, total_pages, isbn_pages, added_at, status) "
@@ -1436,9 +1437,9 @@ def test_isbn_does_not_overwrite_custom_cover(client, monkeypatch):
         files={"cover": ("c.jpg", custom, "image/jpeg")},
         follow_redirects=False,
     )
-    monkeypatch.setattr(main, "fetch_metadata", lambda isbn: {})
+    monkeypatch.setattr(books, "fetch_metadata", lambda isbn: {})
     client.post("/books/1/edit", data={"title": "Book", "isbn": "9780140328721"}, follow_redirects=False)
-    main.fetch_cover(1, "9780140328721", 0)
+    covers.fetch_cover(1, "9780140328721", 0)
     with open("covers/1.jpg", "rb") as f:
         assert f.read() == custom
     with sqlite3.connect("athenaeum.db") as c:
@@ -1454,12 +1455,12 @@ def test_isbn_change_replaces_a_fetched_cover(client, monkeypatch):
         status_code = 200
         content = b"\xff\xd8\xff" + b"new" * 2000
 
-    monkeypatch.setattr(main, "fetch_metadata", lambda isbn: {})
-    monkeypatch.setattr(main.httpx, "get", lambda *a, **k: Old())
+    monkeypatch.setattr(books, "fetch_metadata", lambda isbn: {})
+    monkeypatch.setattr(httpx, "get", lambda *a, **k: Old())
     client.post("/books", data={"title": "Book", "isbn": "1111111111"}, follow_redirects=False)
     assert open("covers/1.jpg", "rb").read() == Old.content
 
-    monkeypatch.setattr(main.httpx, "get", lambda *a, **k: New())
+    monkeypatch.setattr(httpx, "get", lambda *a, **k: New())
     client.post("/books/1/edit", data={"title": "Book", "isbn": "2222222222"}, follow_redirects=False)
     with open("covers/1.jpg", "rb") as f:
         assert f.read() == New.content, "the old ISBN cover must be replaced"
@@ -1474,8 +1475,8 @@ def test_removing_a_custom_cover_lets_the_isbn_cover_return(client, monkeypatch)
         status_code = 200
         content = b"\xff\xd8\xff" + b"new" * 2000
 
-    monkeypatch.setattr(main, "fetch_metadata", lambda isbn: {})
-    monkeypatch.setattr(main.httpx, "get", lambda *a, **k: Old())
+    monkeypatch.setattr(books, "fetch_metadata", lambda isbn: {})
+    monkeypatch.setattr(httpx, "get", lambda *a, **k: Old())
     client.post("/books", data={"title": "Book", "isbn": "1111111111"}, follow_redirects=False)
     client.post(
         "/books/1/cover",
@@ -1483,7 +1484,7 @@ def test_removing_a_custom_cover_lets_the_isbn_cover_return(client, monkeypatch)
         follow_redirects=False,
     )
     client.post("/books/1/cover/remove", follow_redirects=False)
-    monkeypatch.setattr(main.httpx, "get", lambda *a, **k: New())
+    monkeypatch.setattr(httpx, "get", lambda *a, **k: New())
     assert client.get("/covers/1.jpg").status_code == 404
     assert open("covers/1.jpg", "rb").read() == New.content, "removing a custom cover restores the ISBN cover"
 
@@ -1510,8 +1511,8 @@ def test_isbn_pages_come_from_the_matching_edition(monkeypatch):
         asked.update(kw["params"])
         return Reply()
 
-    monkeypatch.setattr(main.httpx, "get", fake_get)
-    assert main.fetch_metadata("111") == {
+    monkeypatch.setattr(httpx, "get", fake_get)
+    assert api.fetch_metadata("111") == {
         "title": "Fantastic Mr. Fox",
         "author": "Roald Dahl",
         "pages": 96,
@@ -1528,8 +1529,8 @@ def test_unknown_isbn_yields_no_metadata(monkeypatch):
         def json(self):
             return {}
 
-    monkeypatch.setattr(main.httpx, "get", lambda *a, **kw: Reply())
-    assert main.fetch_metadata("111") == {"title": None, "author": None, "pages": None, "publisher": None, "year": None}
+    monkeypatch.setattr(httpx, "get", lambda *a, **kw: Reply())
+    assert api.fetch_metadata("111") == {"title": None, "author": None, "pages": None, "publisher": None, "year": None}
 
 
 def test_spine_colors(tmp_path):
@@ -1537,14 +1538,14 @@ def test_spine_colors(tmp_path):
 
     dark = tmp_path / "dark.png"
     Image.new("RGB", (60, 90), (0x9B, 0x1C, 0x2A)).save(dark)
-    assert main.spine_colors(str(dark)) == ("#9b1c2a", "#f4f2ed")
+    assert covers.spine_colors(str(dark)) == ("#9b1c2a", "#f4f2ed")
 
     light = tmp_path / "light.png"
     Image.new("RGB", (60, 90), (0xEF, 0xEC, 0xE4)).save(light)
-    bg, fg = main.spine_colors(str(light))
+    bg, fg = covers.spine_colors(str(light))
     assert bg == "#efece4" and fg == "#1c1c1e"
 
-    assert main.spine_colors(str(tmp_path / "missing.png")) == ("", "")
+    assert covers.spine_colors(str(tmp_path / "missing.png")) == ("", "")
 
 
 def vocab_payload(books=None, vocab=None):
@@ -1683,7 +1684,7 @@ def test_vocabulary_definition_lookup(client, monkeypatch):
     client.post("/api/plugin/import", json=vocab_payload(
         vocab=[{"word": "anathema", "title": "Ulysses", "create_time": 1}],
     ))
-    monkeypatch.setattr(main.httpx, "get", http_stub({
+    monkeypatch.setattr(httpx, "get", http_stub({
         "dictionaryapi.dev": FakeResp(
             [{"meanings": [{"partOfSpeech": "noun", "definitions": [{"definition": "a thing detested"}]}]}]
         ),
@@ -1697,7 +1698,7 @@ def test_vocabulary_definition_lookup(client, monkeypatch):
 
 def test_vocabulary_definition_missing_is_cached(client, monkeypatch):
     client.post("/api/plugin/import", json=vocab_payload(vocab=[{"word": "zzz", "create_time": 1}]))
-    monkeypatch.setattr(main.httpx, "get", http_stub({}))
+    monkeypatch.setattr(httpx, "get", http_stub({}))
     client.post("/vocabulary/define", data={"word": "zzz", "next": "/vocabulary"})
     with sqlite3.connect("athenaeum.db") as c:
         assert c.execute("SELECT definition FROM vocabulary WHERE word='zzz'").fetchone()[0] == ""
@@ -1705,7 +1706,7 @@ def test_vocabulary_definition_missing_is_cached(client, monkeypatch):
 
 def test_meaning_first_looks_the_definition_up(client, monkeypatch):
     client.post("/api/plugin/import", json=vocab_payload(vocab=[{"word": "kanly", "create_time": 1}]))
-    monkeypatch.setattr(main.httpx, "get", http_stub({
+    monkeypatch.setattr(httpx, "get", http_stub({
         "dictionaryapi.dev": FakeResp(
             [{"meanings": [{"partOfSpeech": "noun", "definitions": [{"definition": "a formal feud"}]}]}]
         ),
@@ -1754,7 +1755,7 @@ def test_study_card_looks_the_definition_up_before_the_flip(client):
 
 def test_definition_lookup_answers_json_for_the_card(client, monkeypatch):
     client.post("/api/plugin/import", json=vocab_payload(vocab=[{"word": "anathema", "create_time": 1}]))
-    monkeypatch.setattr(main.httpx, "get", http_stub({
+    monkeypatch.setattr(httpx, "get", http_stub({
         "dictionaryapi.dev": FakeResp(
             [{"meanings": [{"partOfSpeech": "noun", "definitions": [{"definition": "a thing detested"}]}]}]
         ),
@@ -1770,7 +1771,7 @@ def test_vocabulary_defines_spanish_words_from_wikcionario(client, monkeypatch):
         "==== Verbo transitivo ====\n\n1\nMirar, observar con cuidado.\nSinónimos: espiar.\n2\nVislumbrar.\n\n"
         "==== Traducciones ====\n"
     )
-    monkeypatch.setattr(main.httpx, "get", http_stub({
+    monkeypatch.setattr(httpx, "get", http_stub({
         "es.wiktionary.org": FakeResp({"query": {"pages": {"1": {"extract": extract}}}}),
         "rae-api.com": FakeResp({"data": {"meanings": [{"senses": [{"description": "la segunda fuente"}]}]}}),
     }))
@@ -1786,7 +1787,7 @@ def test_vocabulary_defines_spanish_words_from_wikcionario(client, monkeypatch):
 
 def test_vocabulary_falls_back_to_rae_when_wikcionario_has_no_page(client, monkeypatch):
     client.post("/api/plugin/import", json=vocab_payload(vocab=[{"word": "lacónica", "create_time": 1}]))
-    monkeypatch.setattr(main.httpx, "get", http_stub({
+    monkeypatch.setattr(httpx, "get", http_stub({
         "es.wiktionary.org": FakeResp({"query": {"pages": {"-1": {"missing": ""}}}}),
         "rae-api.com": FakeResp({"data": {"meanings": [{"senses": [
             {"description": "Breve, conciso, compendioso", "category_labels": ["adjetivo"]},
@@ -1798,7 +1799,7 @@ def test_vocabulary_falls_back_to_rae_when_wikcionario_has_no_page(client, monke
 
 def test_vocabulary_still_answers_english_words(client, monkeypatch):
     client.post("/api/plugin/import", json=vocab_payload(vocab=[{"word": "prescience", "create_time": 1}]))
-    monkeypatch.setattr(main.httpx, "get", http_stub({
+    monkeypatch.setattr(httpx, "get", http_stub({
         "es.wiktionary.org": FakeResp({"query": {"pages": {"-1": {"missing": ""}}}}),
         "rae-api.com": "404",
         "dictionaryapi.dev": FakeResp(
