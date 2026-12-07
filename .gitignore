@@ -12,3 +12,5 @@ DESIGN.md
 
 parity/.work/
 parity/fixtures-prod/
+parity/migrations-local/
+/target

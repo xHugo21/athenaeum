@@ -1,0 +1,10 @@
+[package]
+name = "athenaeum"
+version = "0.2.1"
+edition = "2021"
+
+[dependencies]
+rusqlite = { version = "0.37", features = ["bundled"] }
+
+[dev-dependencies]
+serde_json = "1"
