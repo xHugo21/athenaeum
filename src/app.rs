@@ -47,6 +47,12 @@ pub fn router() -> Router {
         .route("/books/{book_id}/labels", post(crate::books::set_labels))
         .route("/labels/{label_id}/rename", post(crate::books::rename_label))
         .route("/labels/{label_id}/delete", post(crate::books::delete_label))
+        .route("/books/{book_id}/annotations.md", get(crate::annotations::markdown))
+        .route(
+            "/books/{book_id}/annotations/edit",
+            get(crate::annotations::edit_form).post(crate::annotations::save),
+        )
+        .route("/books/{book_id}/annotations/delete", post(crate::annotations::delete))
         .route("/books/{book_id}/cover", post(crate::covers::upload))
         .route("/books/{book_id}/cover/remove", post(crate::covers::remove))
         .route("/login", get(crate::auth::login_form).post(crate::auth::login))

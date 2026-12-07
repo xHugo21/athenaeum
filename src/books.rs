@@ -289,7 +289,7 @@ pub(crate) fn rows(mut stmt: rusqlite::Statement<'_>, params: impl rusqlite::Par
     Ok(out)
 }
 
-pub(crate) fn first_row(mut stmt: rusqlite::Statement<'_>, params: impl rusqlite::Params) -> rusqlite::Result<Option<Value>> {
+pub(crate) fn first_row(stmt: rusqlite::Statement<'_>, params: impl rusqlite::Params) -> rusqlite::Result<Option<Value>> {
     Ok(rows(stmt, params)?.into_iter().next())
 }
 

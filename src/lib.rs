@@ -1,3 +1,4 @@
+pub mod annotations;
 pub mod api;
 pub mod tbr;
 pub mod app;
