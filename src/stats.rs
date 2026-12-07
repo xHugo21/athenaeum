@@ -286,12 +286,10 @@ fn build_stats(
     };
     let mut cur_streak = 0;
     let mut cursor = anchor;
-    let mut streak_days: Vec<String> = Vec::new();
     if !have.contains(&cursor.format("%Y-%m-%d").to_string()) {
         cursor -= Duration::days(1);
     }
     while have.contains(&cursor.format("%Y-%m-%d").to_string()) {
-        streak_days.push(cursor.format("%Y-%m-%d").to_string());
         cur_streak += 1;
         cursor -= Duration::days(1);
     }
@@ -415,7 +413,6 @@ fn build_stats(
         "max_wd": max_wd,
         "cur_streak": cur_streak,
         "best_streak": best_streak,
-        "streak_days": streak_days,
         "session": session_active(headers),
         "static_v": config::static_v(),
         "request": request_ctx(uri),
