@@ -15,8 +15,4 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: cargo test
-      - run: cargo build
-      - uses: astral-sh/setup-uv@v5
-      - run: uv sync --frozen
-      - run: uv run pytest -q
-      - run: uv run python parity/compare.py
+      - run: cargo build --release --locked

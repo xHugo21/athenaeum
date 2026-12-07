@@ -1,7 +1,5 @@
-__pycache__/
 *.db
 *.sqlite3*
-.venv/
 covers/
 /seed.py
 
@@ -10,8 +8,6 @@ PRODUCT.md
 DESIGN.md
 *.db-*
 
-parity/.work/
-parity/fixtures-prod/
-parity/migrations-local/
+fixtures/migrations-local/
 /target
-parity/reading-local/
+fixtures/reading-local/

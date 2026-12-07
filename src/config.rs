@@ -18,11 +18,11 @@ pub fn cover_path(book_id: i64) -> PathBuf {
 }
 
 pub fn static_dir() -> PathBuf {
-    PathBuf::from("app/static")
+    PathBuf::from("static")
 }
 
 pub fn templates_dir() -> PathBuf {
-    PathBuf::from("app/templates")
+    PathBuf::from("templates")
 }
 
 pub fn password() -> String {

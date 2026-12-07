@@ -7,8 +7,8 @@ RUN cargo build --release --locked
 FROM debian:bookworm-slim
 WORKDIR /app
 COPY --from=build /src/target/release/athenaeum /usr/local/bin/athenaeum
-COPY app/templates ./app/templates
-COPY app/static ./app/static
+COPY templates ./templates
+COPY static ./static
 VOLUME /data
 ENV ATHENAEUM_DB=/data/athenaeum.db
 EXPOSE 8000
