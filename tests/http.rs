@@ -335,6 +335,27 @@ async fn stats_and_calendar_render_their_numbers() {
 }
 
 #[tokio::test]
+async fn stats_deltas_compare_with_the_previous_period() {
+    let (_guard, _dir, router) = setup("", |con| {
+        seed(con);
+        con.execute(
+            "INSERT INTO sessions (book_id, page, start_time, duration, total_pages) \
+             VALUES (1, 1, 1735538400, 600, 304)",
+            [],
+        )
+        .unwrap();
+    });
+
+    let (_, _, body) = send(&router, get("/stats")).await;
+    assert!(body.contains("/ active day"), "time read shows its pace");
+    assert!(body.contains("+200% vs prior 12 months"), "all time compares the trailing window");
+    assert!(!body.contains("vs 2024"), "all time does not compare calendar years");
+
+    let (_, _, body) = send(&router, get("/stats?year=2025")).await;
+    assert!(body.contains("+200% vs 2024"), "a year compares with the previous one");
+}
+
+#[tokio::test]
 async fn annotations_export_and_edit() {
     let (_guard, _dir, router) = setup("", seed);
 

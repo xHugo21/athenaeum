@@ -3,7 +3,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, Uri};
 use axum::response::Html;
-use chrono::{Datelike, Duration, NaiveDate};
+use chrono::{Datelike, Duration, Months, NaiveDate};
 use serde::Serialize;
 use serde_json::{json, Value as Json};
 
@@ -375,10 +375,91 @@ fn build_stats(
         month = last + Duration::days(1);
     }
 
+    let sum_secs = |from: NaiveDate, to: NaiveDate| -> rusqlite::Result<i64> {
+        Ok(first_row(
+            con.prepare("SELECT COALESCE(SUM(seconds),0) s FROM days WHERE day >= ? AND day <= ?")?,
+            [from.format("%Y-%m-%d").to_string(), to.format("%Y-%m-%d").to_string()],
+        )?
+        .and_then(|row| integer(&row, "s"))
+        .unwrap_or(0))
+    };
+    let sum_pages = |from: NaiveDate, to: NaiveDate| -> rusqlite::Result<i64> {
+        let window_rows = rows(
+            con.prepare(
+                "SELECT b.total_pages, COALESCE(b.print_pages, b.isbn_pages) print_pages, \
+                 SUM(bd.pages) pages_read FROM book_days bd JOIN books b ON b.id = bd.book_id \
+                 WHERE bd.day >= ? AND bd.day <= ? GROUP BY b.id",
+            )?,
+            [from.format("%Y-%m-%d").to_string(), to.format("%Y-%m-%d").to_string()],
+        )?;
+        Ok(window_rows
+            .iter()
+            .map(|row| {
+                pages_read_equiv(
+                    integer(row, "pages_read"),
+                    integer(row, "total_pages"),
+                    integer(row, "print_pages"),
+                )
+            })
+            .sum())
+    };
+    let (cur_secs, cur_pages, prev_from, prev_to, vs) = match year {
+        Some(y) => {
+            let prev_end = if y as i32 == today.year() {
+                NaiveDate::from_ymd_opt(y as i32 - 1, today.month(), today.day())
+                    .unwrap_or_else(|| NaiveDate::from_ymd_opt(y as i32 - 1, today.month(), 1).unwrap())
+            } else {
+                NaiveDate::from_ymd_opt(y as i32 - 1, 12, 31).unwrap()
+            };
+            (
+                secs,
+                pages_total,
+                NaiveDate::from_ymd_opt(y as i32 - 1, 1, 1).unwrap(),
+                prev_end,
+                format!("{}", y - 1),
+            )
+        }
+        None => {
+            let prev_end = *months.first().expect("twelve months") - Duration::days(1);
+            let prev_start = prev_end
+                .checked_sub_months(Months::new(12))
+                .unwrap_or(prev_end);
+            (
+                sum_secs(period_start, today)?,
+                sum_pages(period_start, today)?,
+                prev_start,
+                prev_end,
+                "prior 12 months".to_string(),
+            )
+        }
+    };
+    let delta = |cur: i64, prev: i64| -> String {
+        if prev > 0 {
+            format!("{:+.0}% vs {vs}", (cur - prev) as f64 / prev as f64 * 100.0)
+        } else {
+            String::new()
+        }
+    };
+    let prev_secs = sum_secs(prev_from, prev_to)?;
+    let prev_pages = sum_pages(prev_from, prev_to)?;
+    let delta_time = delta(cur_secs, prev_secs);
+    let delta_pages = delta(cur_pages, prev_pages);
+    let active_days = if year.is_some() {
+        days.iter().filter(|row| integer(row, "seconds").unwrap_or(0) > 0).count() as i64
+    } else {
+        first_row(con.prepare("SELECT COUNT(*) n FROM days WHERE seconds > 0")?, [])?
+            .and_then(|row| integer(&row, "n"))
+            .unwrap_or(0)
+    };
+    let pace = (active_days > 0).then(|| secs / active_days);
+
     let label = |day: &str| parse_day(day).map(date_label).unwrap_or_default();
     Ok(json!({
         "totals": totals,
         "secs": secs,
+        "pace": pace,
+        "delta_time": delta_time,
+        "delta_pages": delta_pages,
         "years": years,
         "year": year,
         "span": match year {
