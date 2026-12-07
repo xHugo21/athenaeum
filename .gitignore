@@ -1,7 +1,6 @@
 *.db
 *.sqlite3*
 covers/
-/seed.py
 
 .impeccable/
 PRODUCT.md
