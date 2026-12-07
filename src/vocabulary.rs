@@ -238,21 +238,14 @@ fn default_next() -> String {
 
 pub async fn learn(Form(form): Form<LearnForm>) -> Response {
     if form.word.is_empty() {
-        return crate::books::validation_error("missing", "word", "Field required", Value::Null);
+        return crate::books::bad_request("word is required");
     }
     let flag = if form.learned.trim().is_empty() {
         1
     } else {
         match form.learned.trim().parse::<i64>() {
             Ok(value) => i64::from(value != 0),
-            Err(_) => {
-                return crate::books::validation_error(
-                    "int_parsing",
-                    "learned",
-                    "Input should be a valid integer, unable to parse string as an integer",
-                    Value::from(form.learned.trim()),
-                )
-            }
+            Err(_) => return crate::books::bad_request("learned must be an integer"),
         }
     };
     if let Ok(con) = db::open() {
@@ -274,7 +267,7 @@ pub struct DefineForm {
 
 pub async fn define(headers: HeaderMap, Form(form): Form<DefineForm>) -> Response {
     if form.word.is_empty() {
-        return crate::books::validation_error("missing", "word", "Field required", Value::Null);
+        return crate::books::bad_request("word is required");
     }
     let definition = fetch_definition(&form.word).await;
     if let Some(definition) = &definition {

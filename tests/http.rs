@@ -221,9 +221,8 @@ async fn book_mutations_land() {
     assert_eq!(count("SELECT COUNT(*) FROM books WHERE status='abandoned' AND id=2"), 1);
 
     let (status, _, body) = send(&router, post_form("/books/1/rate", &[("rating", "abc")])).await;
-    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
-    assert!(body.contains("float_parsing"), "{body}");
-    assert!(body.contains("\"loc\":[\"body\",\"rating\"]"), "{body}");
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(body.contains("rating must be a number"), "{body}");
 
     let (status, headers, _) = send(
         &router,
@@ -257,8 +256,8 @@ async fn add_book_validates_and_creates() {
     let (_guard, _dir, router) = setup("", seed);
 
     let (status, _, body) = send(&router, post_form("/books", &[("title", ""), ("author", "X")])).await;
-    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
-    assert!(body.contains("\"loc\":[\"body\",\"title\"]"), "{body}");
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(body.contains("title is required"), "{body}");
 
     let (status, headers, _) = send(
         &router,
@@ -420,7 +419,7 @@ async fn annotations_export_and_edit() {
         post_form("/books/1/annotations/delete", &[("datetime", "2025-12-30T10:00:00")]),
     )
     .await;
-    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(status, StatusCode::BAD_REQUEST);
 }
 
 #[tokio::test]
@@ -467,7 +466,7 @@ async fn vocabulary_list_study_and_learn() {
     assert_eq!(header_value(&headers, header::LOCATION), "/", "an unsafe next is dropped");
 
     let (status, _, _) = send(&router, post_form("/vocabulary/learn", &[("word", "")])).await;
-    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(status, StatusCode::BAD_REQUEST);
 }
 
 #[tokio::test]
@@ -484,7 +483,7 @@ async fn tbr_adds_trims_and_validates() {
     assert_eq!(count("SELECT COUNT(*) FROM tbr WHERE title='New Book'"), 1);
 
     let (status, _, _) = send(&router, post_form("/tbr", &[("title", "")])).await;
-    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(status, StatusCode::BAD_REQUEST);
 
     let (status, _, _) = send(&router, post_form("/tbr/1/delete", &[])).await;
     assert_eq!(status, StatusCode::SEE_OTHER);

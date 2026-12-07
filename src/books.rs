@@ -345,11 +345,12 @@ fn cover_mtime(book_id: i64) -> i64 {
         .unwrap_or(0)
 }
 
-pub fn validation_error(kind: &str, field: &str, message: &str, input: Value) -> Response {
-    let body = serde_json::json!({
-        "detail": [{ "type": kind, "loc": ["body", field], "msg": message, "input": input }],
-    });
-    (StatusCode::UNPROCESSABLE_ENTITY, axum::Json(body)).into_response()
+pub fn bad_request(message: &str) -> Response {
+    (
+        StatusCode::BAD_REQUEST,
+        axum::Json(serde_json::json!({ "error": message })),
+    )
+        .into_response()
 }
 
 pub async fn detail(
@@ -519,21 +520,14 @@ pub struct AddForm {    pub title: Option<String>,
 
 pub async fn add(Form(form): Form<AddForm>) -> Result<Response, DbError> {
     if form.title.as_deref().unwrap_or_default().is_empty() {
-        return Ok(validation_error("missing", "title", "Field required", Value::Null));
+        return Ok(bad_request("title is required"));
     }
     let raw_title = form.title.clone().unwrap_or_default();
     let rating = match form.rating.trim() {
         "" => 0.0,
         value => match value.parse::<f64>() {
             Ok(parsed) => snap_rating(parsed),
-            Err(_) => {
-                return Ok(validation_error(
-                    "float_parsing",
-                    "rating",
-                    "Input should be a valid number, unable to parse string as a number",
-                    Value::from(value),
-                ))
-            }
+            Err(_) => return Ok(bad_request("rating must be a number")),
         },
     };
     let isbn = clean_isbn(&form.isbn);
@@ -595,14 +589,7 @@ pub async fn rate(PathParam(book_id): PathParam<i64>, Form(form): Form<RateForm>
         "" => 0.0,
         value => match value.parse::<f64>() {
             Ok(parsed) => snap_rating(parsed),
-            Err(_) => {
-                return validation_error(
-                    "float_parsing",
-                    "rating",
-                    "Input should be a valid number, unable to parse string as a number",
-                    Value::from(value),
-                )
-            }
+            Err(_) => return bad_request("rating must be a number"),
         },
     };
     if let Ok(con) = db::open() {
@@ -638,7 +625,7 @@ pub struct EditForm {
 
 pub async fn edit(PathParam(book_id): PathParam<i64>, Form(form): Form<EditForm>) -> Result<Response, DbError> {
     if form.title.as_deref().unwrap_or_default().is_empty() {
-        return Ok(validation_error("missing", "title", "Field required", Value::Null));
+        return Ok(bad_request("title is required"));
     }
     let raw_title = form.title.clone().unwrap_or_default();
     let con = db::open()?;

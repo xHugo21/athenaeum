@@ -54,7 +54,7 @@ fn list_books() -> rusqlite::Result<Vec<Value>> {
 
 pub async fn add(Form(form): Form<TbrForm>) -> Response {
     if form.title.is_empty() {
-        return crate::books::validation_error("missing", "title", "Field required", Value::Null);
+        return crate::books::bad_request("title is required");
     }
     let title = form.title.trim().to_string();
     if !title.is_empty() {

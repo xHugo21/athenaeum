@@ -233,14 +233,16 @@ pub async fn save(Path(book_id): Path<i64>, Form(form): Form<SaveForm>) -> Resul
 
 #[derive(Deserialize)]
 pub struct DeleteForm {
+    #[serde(default)]
     pub datetime: String,
+    #[serde(default)]
     pub page_ref: String,
 }
 
 pub async fn delete(Path(book_id): Path<i64>, Form(form): Form<DeleteForm>) -> Result<Response, DbError> {
     for (field, value) in [("datetime", &form.datetime), ("page_ref", &form.page_ref)] {
         if value.is_empty() {
-            return Ok(crate::books::validation_error("missing", field, "Field required", Value::Null));
+            return Ok(crate::books::bad_request(&format!("{field} is required")));
         }
     }
     let con = db::open()?;
