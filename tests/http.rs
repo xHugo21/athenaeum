@@ -648,10 +648,7 @@ async fn koreader_upload_imports_and_rejects_garbage() {
     )
     .await;
     assert_eq!(status, StatusCode::SEE_OTHER);
-    assert_eq!(
-        header_value(&headers, header::LOCATION),
-        "/?error=Not%20a%20KOReader%20statistics%20database%20(no%20SQLite%20header)"
-    );
+    assert_eq!(header_value(&headers, header::LOCATION), "/?error=not-a-database");
 }
 
 #[tokio::test]

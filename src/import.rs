@@ -208,11 +208,14 @@ pub async fn upload(mut multipart: Multipart) -> Result<Response, DbError> {
         }
     }
     if data.len() > MAX_UPLOAD {
-        return Ok(Redirect::to("/?error=File%20too%20large").into_response());
+        return Ok(Redirect::to("/?error=too-large").into_response());
     }
     let stats = match parse_koreader(&data) {
         Ok(stats) => stats,
-        Err(error) => return Ok(Redirect::to(&format!("/?error={}", quote_url(error))).into_response()),
+        Err(crate::koreader::NOT_SQLITE) => {
+            return Ok(Redirect::to("/?error=not-a-database").into_response())
+        }
+        Err(_) => return Ok(Redirect::to("/?error=bad-schema").into_response()),
     };
     let con = db::open()?;
     let mut index = book_index(&con)?;
@@ -345,17 +348,4 @@ fn mark_finished(con: &rusqlite::Connection) {
         [],
     )
     .ok();
-}
-
-fn quote_url(value: &str) -> String {
-    let mut out = String::with_capacity(value.len());
-    for byte in value.bytes() {
-        let c = byte as char;
-        if c.is_ascii_alphanumeric() || "_.-~:/%#?=@[]!$&'()*+,;".contains(c) {
-            out.push(c);
-        } else {
-            out.push_str(&format!("%{byte:02X}"));
-        }
-    }
-    out
 }

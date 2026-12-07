@@ -56,6 +56,15 @@ pub async fn index(
     Ok(Html(templates::render(&state.env, "index.html", context)))
 }
 
+fn error_message(code: &str) -> String {
+    match code {
+        "too-large" => "File too large".to_string(),
+        "not-a-database" => crate::koreader::NOT_SQLITE.to_string(),
+        "bad-schema" => crate::koreader::UNEXPECTED.to_string(),
+        other => other.to_string(),
+    }
+}
+
 fn build_index(
     params: &HashMap<String, String>,
     headers: &HeaderMap,
@@ -134,7 +143,7 @@ fn build_index(
         rating,
         imported: params.get("imported").cloned(),
         added: params.get("added").cloned(),
-        error: params.get("error").cloned(),
+        error: params.get("error").map(|code| error_message(code)),
         cover_ts: cover_mtimes(),
         labels,
         active_label,
