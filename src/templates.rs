@@ -1,5 +1,5 @@
 use chrono::{Local, NaiveDate, TimeZone};
-use minijinja::{path_loader, AutoEscape, Environment, Error, ErrorKind, Output, State, Value};
+use minijinja::{path_loader, AutoEscape, Environment, Error, Output, State, Value};
 
 use crate::config;
 
@@ -16,11 +16,15 @@ pub fn environment() -> Environment<'static> {
     });
     env.add_filter("read_hm", |s: i64| read_hm(s));
     env.add_test("startswith", |value: String, prefix: String| value.starts_with(&prefix));
-    env.add_filter("tojson", |value: Value| -> Result<Value, Error> {
-        let json = serde_json::to_string(&value)
-            .map_err(|error| Error::new(ErrorKind::InvalidOperation, error.to_string()))?;
-        Ok(Value::from_safe_string(ascii_json(&json)))
+    env.add_filter("tojson", |value: Value| -> Value {
+        Value::from_safe_string(ascii_json(&py_json(&value)))
     });
+    env.add_filter(
+        "truncate",
+        |value: String, length: Option<usize>, killwords: Option<bool>, end: Option<String>| {
+            truncate(&value, length.unwrap_or(255), killwords.unwrap_or(false), end)
+        },
+    );
     env
 }
 
@@ -30,6 +34,54 @@ fn jinja_formatter(out: &mut Output, state: &State, value: &Value) -> Result<(),
         out.write_str(&escape_html(&text)).map_err(Error::from)
     } else {
         out.write_str(&text).map_err(Error::from)
+    }
+}
+
+const TRUNCATE_LEEWAY: usize = 5;
+
+fn truncate(value: &str, length: usize, killwords: bool, end: Option<String>) -> String {
+    let end = end.unwrap_or_else(|| "...".to_string());
+    if value.chars().count() <= length + TRUNCATE_LEEWAY {
+        return value.to_string();
+    }
+    let cut: String = value.chars().take(length.saturating_sub(end.chars().count())).collect();
+    let kept = if killwords { cut.as_str() } else { cut.rsplit_once(' ').map_or(cut.as_str(), |(head, _)| head) };
+    format!("{kept}{end}")
+}
+
+fn py_json(value: &Value) -> String {
+    let mut out = String::new();
+    if let Ok(json) = serde_json::to_value(value) {
+        write_py_json(&json, &mut out);
+    }
+    out
+}
+
+fn write_py_json(value: &serde_json::Value, out: &mut String) {
+    match value {
+        serde_json::Value::Array(items) => {
+            out.push('[');
+            for (index, item) in items.iter().enumerate() {
+                if index > 0 {
+                    out.push_str(", ");
+                }
+                write_py_json(item, out);
+            }
+            out.push(']');
+        }
+        serde_json::Value::Object(map) => {
+            out.push('{');
+            for (index, (key, item)) in map.iter().enumerate() {
+                if index > 0 {
+                    out.push_str(", ");
+                }
+                out.push_str(&serde_json::to_string(key).unwrap_or_else(|_| "null".into()));
+                out.push_str(": ");
+                write_py_json(item, out);
+            }
+            out.push('}');
+        }
+        other => out.push_str(&serde_json::to_string(other).unwrap_or_else(|_| "null".into())),
     }
 }
 

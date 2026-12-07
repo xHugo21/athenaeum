@@ -30,6 +30,21 @@ pub fn router() -> Router {
         .route("/tbr", get(crate::tbr::list).post(crate::tbr::add))
         .route("/tbr/{book_id}/delete", post(crate::tbr::delete))
         .route("/covers/{file}", get(crate::covers::serve))
+        .route("/books", post(crate::books::add))
+        .route("/books/bulk", post(crate::books::bulk))
+        .route("/books/{book_id}", get(crate::books::detail))
+        .route(
+            "/books/{book_id}/edit",
+            get(crate::books::edit_form).post(crate::books::edit),
+        )
+        .route("/books/{book_id}/rate", post(crate::books::rate))
+        .route("/books/{book_id}/status", post(crate::books::set_status))
+        .route("/books/{book_id}/clear-stats", post(crate::books::clear_stats))
+        .route("/books/{book_id}/count-koreader", post(crate::books::count_koreader))
+        .route("/books/{book_id}/delete", post(crate::books::delete_book))
+        .route("/books/{book_id}/labels", post(crate::books::set_labels))
+        .route("/labels/{label_id}/rename", post(crate::books::rename_label))
+        .route("/labels/{label_id}/delete", post(crate::books::delete_label))
         .route("/books/{book_id}/cover", post(crate::covers::upload))
         .route("/books/{book_id}/cover/remove", post(crate::covers::remove))
         .route("/login", get(crate::auth::login_form).post(crate::auth::login))
