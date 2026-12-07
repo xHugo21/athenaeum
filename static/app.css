@@ -406,7 +406,13 @@
     th, td { padding: 9px 8px; }
     .section { margin-top: 22px; padding-top: 18px; }
   }
+  @view-transition { navigation: auto; }
+  .topbar { view-transition-name: topbar; }
+  ::view-transition-old(root) { animation-duration: .16s; }
+  ::view-transition-new(root) { animation-duration: .2s; }
+  ::view-transition-group(book-cover) { animation-duration: .34s; animation-timing-function: cubic-bezier(.2, .8, .3, 1); }
   @media (prefers-reduced-motion: reduce) {
+    @view-transition { navigation: none; }
     *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
   }
 

@@ -485,6 +485,21 @@
 {% endblock %}
 
 {% block scripts %}
+<script>
+  let morphCover = null;
+  let skipSwap = false;
+  document.addEventListener('click', e => {
+    const plain = !(e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey);
+    skipSwap = plain && !!e.target.closest('#shelf-view a');
+    const link = plain && e.target.closest('.grid .book');
+    if (morphCover) morphCover.style.viewTransitionName = '';
+    morphCover = link?.querySelector('.cover') || null;
+    if (morphCover) morphCover.style.viewTransitionName = 'book-cover';
+  });
+  addEventListener('pageswap', e => {
+    if (skipSwap) e.viewTransition?.skipTransition();
+  });
+</script>
 <script src="/static/isbn-search.js?v={{ static_v }}"></script>
 <script src="/static/cover-preview.js?v={{ static_v }}"></script>
 <script>
