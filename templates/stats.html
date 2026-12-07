@@ -24,9 +24,16 @@
   .heat .wk { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
   .heat .d { aspect-ratio: 1; width: 100%; border-radius: 2px; background: var(--surface-2); }
   .heat .d.off { background: transparent; }
+  .heat-rows { display: none; margin-top: 14px; }
+  .heat-rows .hrow { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; align-items: center; }
+  .heat-rows .hrow + .hrow { margin-top: 3px; }
+  .heat-rows .hlab { font-family: "Geist Mono", ui-monospace, monospace; font-size: 11px; color: var(--muted); }
+  .heat-rows .hlab:hover { color: var(--accent-strong); }
+  .heat-rows .hdays { display: grid; grid-template-columns: repeat(31, minmax(0, 1fr)); gap: 2px; }
+  .heat-rows .d { height: 12px; border-radius: 2px; background: var(--surface-2); }
+  .heat-rows .d.off { background: transparent; }
   .heat-months { display: flex; gap: 3px; margin-top: 6px; }
   .heat-months > div { flex: 1; min-width: 0; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: visible; }
-  .heat-months .short { display: none; }
   .legend { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin-top: 12px; font-size: 12px; color: var(--muted); }
   .legend i { width: 10px; height: 10px; border-radius: 2px; background: var(--accent); display: block; }
   .ranked td { padding: 10px 12px; }
@@ -55,16 +62,11 @@
   }
   .tip.on { opacity: 1; }
   @media (max-width: 820px) {
-    .heat-scroll { mask-image: linear-gradient(90deg, #000 92%, transparent); -webkit-mask-image: linear-gradient(90deg, #000 92%, transparent); }
-    .heat-months .full { display: none; }
-    .heat-months .short { display: inline; }
-    .heat-inner { min-width: 620px; }
-    .heat-inner .heat { gap: 3px; }
+    .heat-scroll { display: none; }
+    .heat-rows { display: block; }
     .chart-grid { grid-template-columns: 1fr; gap: 28px; }
     .streaks { gap: 36px; }
     .streak .n { font-size: 32px; }
-    .heat { gap: 2px; }
-    .heat .wk { gap: 2px; }
   }
 </style>
 
@@ -178,9 +180,22 @@
     {% endfor %}
   </div>
   <div class="heat-months">
-    {% for wk, name in weeks %}<div>{% if name %}<span class="full">{{ name }}</span><span class="short">{{ name[:3] }}</span>{% endif %}</div>{% endfor %}
+    {% for wk, name in weeks %}<div>{% if name %}{{ name }}{% endif %}</div>{% endfor %}
   </div>
   </div>
+  </div>
+  <div class="heat-rows">
+    {% for name, key, cells in heat_rows %}
+    <div class="hrow">
+      <a class="hlab" href="/calendar?month={{ key }}" aria-label="{{ name }} {{ key[:4] }}">{{ name }}</a>
+      <div class="hdays" aria-hidden="true">
+        {% for cell in cells %}
+        {% if cell %}<div class="d" data-tip="{{ cell[0] }}" style="background:color-mix(in srgb, var(--accent) {{ cell[1] * 100 }}%, var(--surface-2))"></div>
+        {% else %}<div class="d off"></div>{% endif %}
+        {% endfor %}
+      </div>
+    </div>
+    {% endfor %}
   </div>
   <div class="legend">
     less

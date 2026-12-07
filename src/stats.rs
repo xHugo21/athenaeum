@@ -359,6 +359,42 @@ fn build_stats(
         weeks.push((week, name));
     }
 
+    let rows_first = match year {
+        Some(year) => NaiveDate::from_ymd_opt(year as i32, 1, 1).unwrap(),
+        None => {
+            let mut first = today.with_day(1).unwrap();
+            for _ in 0..11 {
+                first = (first - Duration::days(1)).with_day(1).unwrap();
+            }
+            first
+        }
+    };
+    let rows_last = match year {
+        Some(year) => NaiveDate::from_ymd_opt(year as i32, 12, 1).unwrap(),
+        None => today.with_day(1).unwrap(),
+    };
+    let mut heat_rows: Vec<(String, String, Vec<Json>)> = Vec::new();
+    let mut month = rows_first;
+    while month <= rows_last {
+        let last = last_day_of_month(month);
+        let mut cells = Vec::with_capacity(31);
+        let mut day = month;
+        while day <= last {
+            cells.push(match day_map.get(&day.format("%Y-%m-%d").to_string()) {
+                Some((seconds, pages)) => heat_cell(day, *seconds, *pages, max_secs),
+                None => Json::Null,
+            });
+            day += Duration::days(1);
+        }
+        cells.resize(31, Json::Null);
+        heat_rows.push((
+            month.format("%b").to_string(),
+            month.format("%Y-%m").to_string(),
+            cells,
+        ));
+        month = last + Duration::days(1);
+    }
+
     let label = |day: &str| parse_day(day).map(date_label).unwrap_or_default();
     Ok(json!({
         "totals": totals,
@@ -374,6 +410,7 @@ fn build_stats(
         "koreader_pages": koreader_pages,
         "missing": missing,
         "weeks": weeks,
+        "heat_rows": heat_rows,
         "top": top,
         "best": best.and_then(|row| Some((integer(row, "pages")?, label(&text(row, "day")?)))),
         "longest": longest.and_then(|row| Some((integer(row, "seconds")?, label(&text(row, "day")?)))),
