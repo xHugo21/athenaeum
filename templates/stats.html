@@ -21,7 +21,9 @@
   .heat-inner { overflow: hidden; min-width: 0; }
   .heat { display: flex; gap: 3px; margin-top: 16px; }
   .heat .wk { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-  .heat .d { aspect-ratio: 1; width: 100%; border-radius: 2px; background: var(--surface-2); }
+  .heat .d { aspect-ratio: 1; width: 100%; border-radius: 2px; background: var(--surface-2); display: block; }
+  .heat a.d:hover { box-shadow: inset 0 0 0 1px var(--text); }
+  .heat .d.streak { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 50%, transparent); }
   .heat .d.off { background: transparent; }
   .heat-rows { display: none; margin-top: 14px; }
   .heat-rows .hrow { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; align-items: center; }
@@ -162,9 +164,10 @@
     <div class="wk">
       {% for day in wk %}
         {% if day %}
-        <div class="d"
-             data-tip="{{ day[0] }}"
-             style="background:color-mix(in srgb, var(--accent) {{ day[1] * 100 }}%, var(--surface-2))"></div>
+        <a class="d{% if day[2] in streak_days %} streak{% endif %}"
+           href="/calendar?month={{ day[3] }}&day={{ day[2] }}"
+           aria-label="{{ day[0] }}" data-tip="{{ day[0] }}"
+           style="background:color-mix(in srgb, var(--accent) {{ day[1] * 100 }}%, var(--surface-2))"></a>
         {% else %}
         <div class="d off" aria-hidden="true"></div>
         {% endif %}

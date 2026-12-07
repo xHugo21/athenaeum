@@ -311,6 +311,7 @@ async fn stats_and_calendar_render_their_numbers() {
     assert!(body.contains("data-tip=\"Dec 2025 · 30min"), "a month bar names its month and time");
     assert!(body.contains("average across 1 day\""), "a weekday bar says what it averages");
     assert!(body.contains("data-tip=\"30 Dec 2025 · 30 min"), "a heatmap day states its time");
+    assert!(body.contains("/calendar?month=2025-12&day=2025-12-30"), "a heatmap day links to the calendar");
     assert!(body.contains("class=\"heat-rows\""), "the phone heatmap is one row per month");
 
     let (_, _, body) = send(&router, get("/stats?year=2025")).await;
@@ -340,7 +341,7 @@ async fn stats_deltas_compare_with_the_previous_period() {
         seed(con);
         con.execute(
             "INSERT INTO sessions (book_id, page, start_time, duration, total_pages) \
-             VALUES (1, 1, 1735538400, 600, 304)",
+             VALUES (1, 1, 1735538400, 600, 304), (1, 1, 1767182400, 600, 304)",
             [],
         )
         .unwrap();
@@ -348,11 +349,12 @@ async fn stats_deltas_compare_with_the_previous_period() {
 
     let (_, _, body) = send(&router, get("/stats")).await;
     assert!(body.contains("/ active day"), "time read shows its pace");
-    assert!(body.contains("+200% vs prior 12 months"), "all time compares the trailing window");
+    assert!(body.contains("+300% vs prior 12 months"), "all time compares the trailing window");
     assert!(!body.contains("vs 2024"), "all time does not compare calendar years");
+    assert!(body.contains("class=\"d streak\""), "the current streak is marked in the heatmap");
 
     let (_, _, body) = send(&router, get("/stats?year=2025")).await;
-    assert!(body.contains("+200% vs 2024"), "a year compares with the previous one");
+    assert!(body.contains("+300% vs 2024"), "a year compares with the previous one");
 }
 
 #[tokio::test]
