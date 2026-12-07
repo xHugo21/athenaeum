@@ -7,7 +7,7 @@
    "password": "hunter2"
   },
   "json": null,
-  "files": null,
+  "files": {},
   "headers": null,
   "auth": false,
   "repeat": 1

@@ -1,0 +1,62 @@
+use std::sync::Arc;
+
+use axum::extract::Request;
+use axum::http::header::{HeaderValue, CACHE_CONTROL, CONTENT_TYPE};
+use axum::middleware::{self, Next};
+use axum::response::Response;
+use axum::routing::{get, post};
+use axum::Router;
+use minijinja::Environment;
+use tower_http::compression::CompressionLayer;
+use tower_http::services::ServeDir;
+
+use crate::config;
+use crate::templates;
+
+#[derive(Clone)]
+pub struct AppState {
+    pub env: Arc<Environment<'static>>,
+}
+
+pub fn router() -> Router {
+    let state = AppState {
+        env: Arc::new(templates::environment()),
+    };
+    Router::new()
+        .route("/login", get(crate::auth::login_form).post(crate::auth::login))
+        .route("/logout", post(crate::auth::logout))
+        .nest_service("/static", ServeDir::new(config::static_dir()))
+        .layer(middleware::from_fn(static_headers))
+        .layer(middleware::from_fn(crate::auth::gate))
+        .with_state(state)
+        .layer(CompressionLayer::new())
+}
+
+async fn static_headers(request: Request, next: Next) -> Response {
+    let path = request.uri().path().to_string();
+    let mut response = next.run(request).await;
+    if !path.starts_with("/static/") {
+        return response;
+    }
+    let headers = response.headers_mut();
+    headers.insert(
+        CACHE_CONTROL,
+        HeaderValue::from_static("public, max-age=31536000, immutable"),
+    );
+    let content_type = headers
+        .get(CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or("")
+        .to_string();
+    let replaced = if path.ends_with(".webmanifest") {
+        Some("application/manifest+json".to_string())
+    } else if content_type.starts_with("text/") && !content_type.contains("charset") {
+        Some(format!("{content_type}; charset=utf-8"))
+    } else {
+        None
+    };
+    if let Some(value) = replaced.and_then(|v| HeaderValue::from_str(&v).ok()) {
+        headers.insert(CONTENT_TYPE, value);
+    }
+    response
+}

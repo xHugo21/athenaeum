@@ -54,12 +54,12 @@
 
 <header class="topbar">
   {% set path = request.url.path %}
-  <a class="wordmark" href="/" {% if path == '/' or path.startswith('/books/') %}aria-current="page"{% endif %}>athenaeum<b>.</b></a>
+  <a class="wordmark" href="/" {% if path == '/' or path is startswith('/books/') %}aria-current="page"{% endif %}>athenaeum<b>.</b></a>
   <nav class="topnav" aria-label="Sections">
-    <a class="nav-library" href="/" {% if path == '/' or path.startswith('/books/') %}aria-current="page"{% endif %}>Library</a>
-    <a href="/stats" {% if path.startswith('/stats') or path.startswith('/calendar') %}aria-current="page"{% endif %}>Stats</a>
-    <a href="/tbr" {% if path.startswith('/tbr') %}aria-current="page"{% endif %}>To read</a>
-    <a href="/vocabulary" {% if path.startswith('/vocabulary') %}aria-current="page"{% endif %}>Words</a>
+    <a class="nav-library" href="/" {% if path == '/' or path is startswith('/books/') %}aria-current="page"{% endif %}>Library</a>
+    <a href="/stats" {% if path is startswith('/stats') or path is startswith('/calendar') %}aria-current="page"{% endif %}>Stats</a>
+    <a href="/tbr" {% if path is startswith('/tbr') %}aria-current="page"{% endif %}>To read</a>
+    <a href="/vocabulary" {% if path is startswith('/vocabulary') %}aria-current="page"{% endif %}>Words</a>
   </nav>
   <div class="end">
     <button class="iconbtn" type="button" id="palette-open" title="Search or jump to (⌘K)" aria-label="Search or jump to" aria-haspopup="dialog" aria-expanded="false" aria-controls="palette">

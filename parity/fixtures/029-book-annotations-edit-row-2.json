@@ -5,7 +5,7 @@
   "path": "/books/2/annotations/edit?datetime=2025-12-31T09:30:00&page_ref=12",
   "data": null,
   "json": null,
-  "files": null,
+  "files": {},
   "headers": null,
   "auth": true,
   "repeat": 1

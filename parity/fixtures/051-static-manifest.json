@@ -5,7 +5,7 @@
   "path": "/static/manifest.webmanifest",
   "data": null,
   "json": null,
-  "files": null,
+  "files": {},
   "headers": null,
   "auth": false,
   "repeat": 1

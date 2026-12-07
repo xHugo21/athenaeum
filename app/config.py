@@ -59,3 +59,4 @@ def read_hm(s: int) -> str:
         return f"{h}h"
     return f"{m}min"
 templates.env.filters["read_hm"] = lambda s: read_hm(int(s))
+templates.env.tests["startswith"] = lambda value, prefix: value.startswith(prefix)

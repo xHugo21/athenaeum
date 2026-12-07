@@ -3,7 +3,7 @@ __pycache__/
 *.sqlite3*
 .venv/
 covers/
-seed.py
+/seed.py
 
 .impeccable/
 PRODUCT.md

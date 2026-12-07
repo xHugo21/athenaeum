@@ -1,4 +1,9 @@
+pub mod app;
+pub mod auth;
 pub mod config;
+pub mod covers;
 pub mod db;
 pub mod koreader;
+pub mod lifespan;
 pub mod reading;
+pub mod templates;

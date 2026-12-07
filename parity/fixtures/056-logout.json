@@ -5,7 +5,7 @@
   "path": "/logout",
   "data": {},
   "json": null,
-  "files": null,
+  "files": {},
   "headers": null,
   "auth": true,
   "repeat": 1
@@ -17,7 +17,7 @@
    "location": "/login",
    "cache_control": null,
    "content_disposition": null,
-   "set_cookie": "athenaeum_session=\"\"; expires=Thu, 01 Jan 2026 00:00:00 GMT; Max-Age=0; Path=/; SameSite=lax",
+   "set_cookie": "athenaeum_session=\"\"; expires=<date>; Max-Age=0; Path=/; SameSite=lax",
    "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
    "body_size": 0
   }

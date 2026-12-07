@@ -5,9 +5,13 @@
   "path": "/import",
   "data": null,
   "json": null,
-  "files": [
-   "file"
-  ],
+  "files": {
+   "file": {
+    "filename": "statistics.sqlite3",
+    "content_type": "application/octet-stream",
+    "b64": "bm90IGEgZGF0YWJhc2U="
+   }
+  },
   "headers": null,
   "auth": true,
   "repeat": 1

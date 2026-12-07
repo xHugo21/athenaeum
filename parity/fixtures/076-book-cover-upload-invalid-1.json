@@ -5,9 +5,13 @@
   "path": "/books/1/cover",
   "data": null,
   "json": null,
-  "files": [
-   "cover"
-  ],
+  "files": {
+   "cover": {
+    "filename": "cover.txt",
+    "content_type": "image/jpeg",
+    "b64": "bm9wZQ=="
+   }
+  },
   "headers": null,
   "auth": true,
   "repeat": 1
