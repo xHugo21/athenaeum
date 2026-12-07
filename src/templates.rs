@@ -7,14 +7,14 @@ pub fn environment() -> Environment<'static> {
     let mut env = Environment::new();
     env.set_loader(path_loader(config::templates_dir()));
     env.set_formatter(jinja_formatter);
-    env.add_filter("ts_date", |ts: i64| ts_date(ts));
+    env.add_filter("ts_date", |ts: Value| ts_date(as_int(&ts)));
     env.add_filter("day_fmt", |day: String| day_fmt(&day));
-    env.add_filter("comma", |n: i64| commas(n));
+    env.add_filter("comma", |n: Value| commas(as_int(&n)));
     env.add_filter("round", |value: f64, precision: Option<i64>| -> f64 {
         let digits = precision.unwrap_or(0).max(0) as usize;
         format!("{value:.digits$}").parse().unwrap_or(value)
     });
-    env.add_filter("read_hm", |s: i64| read_hm(s));
+    env.add_filter("read_hm", |s: Value| read_hm(as_int(&s)));
     env.add_test("startswith", |value: String, prefix: String| value.starts_with(&prefix));
     env.add_filter("tojson", |value: Value| -> Value {
         Value::from_safe_string(ascii_json(&py_json(&value)))
@@ -26,6 +26,14 @@ pub fn environment() -> Environment<'static> {
         },
     );
     env
+}
+
+fn as_int(value: &Value) -> i64 {
+    value
+        .as_i64()
+        .or_else(|| f64::try_from(value.clone()).ok().map(|number| number as i64))
+        .or_else(|| value.as_str().and_then(|text| text.trim().parse::<f64>().ok()).map(|number| number as i64))
+        .unwrap_or(0)
 }
 
 fn jinja_formatter(out: &mut Output, state: &State, value: &Value) -> Result<(), Error> {

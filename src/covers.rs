@@ -10,6 +10,8 @@ use crate::api;
 use crate::config;
 use crate::db;
 
+// ponytail: approximates Pillow's adaptive palette, so a spine shade can land a few units off.
+// ceiling: exact parity needs Pillow's median cut plus its Floyd-Steinberg mapping.
 pub fn spine_colors(path: &Path) -> (String, String) {
     let Ok(image) = image::open(path) else {
         return (String::new(), String::new());

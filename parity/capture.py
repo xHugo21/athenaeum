@@ -502,6 +502,10 @@ def main():
     out_dir = Path(args.out)
     shutil.rmtree(out_dir, ignore_errors=True)
     count = run(build_cases(seed_db), seed_db, out_dir, pristine)
+    if args.db:
+        copy_db(seed_db, out_dir / "seed.db")
+        if (seed_db.parent / "covers").is_dir():
+            shutil.copytree(seed_db.parent / "covers", out_dir / "covers", dirs_exist_ok=True)
     shutil.rmtree(tmp, ignore_errors=True)
     shutil.rmtree(ROOT / "parity" / ".work", ignore_errors=True)
     print(f"\n{count} fixtures -> {out_dir}")
