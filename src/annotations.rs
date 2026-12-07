@@ -314,7 +314,7 @@ fn meta_bits(ann: &Value, separator: &str) -> String {
     bits.join(separator)
 }
 
-fn splitlines(text: &str) -> Vec<&str> {
+pub(crate) fn splitlines(text: &str) -> Vec<&str> {
     let bytes = text.as_bytes();
     let mut out = Vec::new();
     let mut start = 0;

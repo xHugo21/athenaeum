@@ -12,3 +12,4 @@ pub mod lifespan;
 pub mod reading;
 pub mod stats;
 pub mod templates;
+pub mod vocabulary;
