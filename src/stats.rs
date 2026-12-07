@@ -317,16 +317,10 @@ fn build_stats(
             ))
         })
         .collect();
-    let (mut cursor, end) = match year {
-        Some(year) => (
-            NaiveDate::from_ymd_opt(year as i32, 1, 1).unwrap(),
-            NaiveDate::from_ymd_opt(year as i32, 12, 31).unwrap(),
-        ),
-        None => (
-            today - Duration::days(364),
-            today + Duration::days((6 - today.weekday().num_days_from_monday() as i64) % 7),
-        ),
-    };
+    let period_start = *months.first().expect("twelve months");
+    let last_month = *months.last().expect("twelve months");
+    let end = last_day_of_month(last_month);
+    let mut cursor = period_start;
     cursor -= Duration::days((cursor.weekday().num_days_from_monday() as i64 + 1) % 7);
     let mut weeks: Vec<(Vec<Json>, Option<String>)> = Vec::new();
     let mut current_month: Option<u32> = None;
@@ -359,23 +353,9 @@ fn build_stats(
         weeks.push((week, name));
     }
 
-    let rows_first = match year {
-        Some(year) => NaiveDate::from_ymd_opt(year as i32, 1, 1).unwrap(),
-        None => {
-            let mut first = today.with_day(1).unwrap();
-            for _ in 0..11 {
-                first = (first - Duration::days(1)).with_day(1).unwrap();
-            }
-            first
-        }
-    };
-    let rows_last = match year {
-        Some(year) => NaiveDate::from_ymd_opt(year as i32, 12, 1).unwrap(),
-        None => today.with_day(1).unwrap(),
-    };
     let mut heat_rows: Vec<(String, String, Vec<Json>)> = Vec::new();
-    let mut month = rows_first;
-    while month <= rows_last {
+    let mut month = period_start;
+    while month <= last_month {
         let last = last_day_of_month(month);
         let mut cells = Vec::with_capacity(31);
         let mut day = month;
