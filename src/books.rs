@@ -300,6 +300,10 @@ pub(crate) fn first_row(stmt: rusqlite::Statement<'_>, params: impl rusqlite::Pa
     Ok(rows(stmt, params)?.into_iter().next())
 }
 
+pub(crate) fn book_by_id(con: &Connection, book_id: i64) -> rusqlite::Result<Option<Value>> {
+    first_row(con.prepare("SELECT * FROM books WHERE id=?")?, [book_id])
+}
+
 pub(crate) fn number(book: &Value, key: &str) -> Option<f64> {
     book.get(key).and_then(|value| value.as_f64())
 }
@@ -380,7 +384,7 @@ fn build_detail(
     uri: &Uri,
 ) -> rusqlite::Result<Option<Value>> {
     let con = db::open()?;
-    let Some(book) = first_row(con.prepare("SELECT * FROM books WHERE id=?")?, [book_id])? else {
+    let Some(book) = book_by_id(&con, book_id)? else {
         return Ok(None);
     };
     let agg = first_row(
@@ -498,7 +502,7 @@ pub async fn edit_form(
     headers: HeaderMap,
 ) -> Result<Response, DbError> {
     let con = db::open()?;
-    let Some(book) = first_row(con.prepare("SELECT * FROM books WHERE id=?")?, [book_id])? else {
+    let Some(book) = book_by_id(&con, book_id)? else {
         return Ok(Redirect::to("/").into_response());
     };
     let context = serde_json::json!({
@@ -638,7 +642,7 @@ pub async fn edit(PathParam(book_id): PathParam<i64>, Form(form): Form<EditForm>
     }
     let raw_title = form.title.clone().unwrap_or_default();
     let con = db::open()?;
-    let Some(book) = first_row(con.prepare("SELECT * FROM books WHERE id=?")?, [book_id])? else {
+    let Some(book) = book_by_id(&con, book_id)? else {
         return Ok(Redirect::to("/").into_response());
     };
     let isbn = clean_isbn(&form.isbn);

@@ -12,7 +12,7 @@ use serde_json::Value;
 
 use crate::app::AppState;
 use crate::auth::{request_ctx, session_active};
-use crate::books::{first_row, integer, rows, text};
+use crate::books::{book_by_id, first_row, integer, rows, text};
 use crate::config;
 use crate::db::{self, DbError};
 use crate::templates::render;
@@ -106,29 +106,19 @@ pub async fn edit_form(
     headers: HeaderMap,
 ) -> Result<Response, DbError> {
     let con = db::open()?;
-    let book = con
-        .prepare("SELECT * FROM books WHERE id=?")
-        .and_then(|stmt| first_row(stmt, [book_id]))
-        .ok()
-        .flatten();
+    let book = book_by_id(&con, book_id).ok().flatten();
     let Some(book) = book else {
         return Ok(Redirect::to("/").into_response());
     };
-    let annotation = con
-        .prepare("SELECT * FROM annotations WHERE book_id=? AND datetime=? AND page_ref=?")
-        .and_then(|stmt| {
-            first_row(
-                stmt,
-                [
-                    book_id.to_string(),
-                    params.get("datetime").cloned().unwrap_or_default(),
-                    params.get("page_ref").cloned().unwrap_or_default(),
-                ],
-            )
-        })
-        .ok()
-        .flatten()
-        .unwrap_or(Value::Null);
+    let annotation = annotation_by_ref(
+        &con,
+        book_id,
+        &params.get("datetime").cloned().unwrap_or_default(),
+        &params.get("page_ref").cloned().unwrap_or_default(),
+    )
+    .ok()
+    .flatten()
+    .unwrap_or(Value::Null);
     let context = serde_json::json!({
         "b": book,
         "a": annotation,
@@ -166,14 +156,7 @@ pub async fn save(Path(book_id): Path<i64>, Form(form): Form<SaveForm>) -> Resul
     };
     let con = db::open()?;
     let anchor = if !form.datetime.is_empty() && !form.page_ref.is_empty() {
-        let row = con
-            .prepare("SELECT type, text FROM annotations WHERE book_id=? AND datetime=? AND page_ref=?")
-            .and_then(|stmt| {
-                first_row(
-                    stmt,
-                    [book_id.to_string(), form.datetime.clone(), form.page_ref.clone()],
-                )
-            })
+        let row = annotation_by_ref(&con, book_id, &form.datetime, &form.page_ref)
             .ok()
             .flatten();
         let Some(row) = row else {
@@ -182,8 +165,7 @@ pub async fn save(Path(book_id): Path<i64>, Form(form): Form<SaveForm>) -> Resul
         let bookmark = text(&row, "type").as_deref() == Some("bookmark");
         let value = if bookmark { text(&row, "text") } else { text_value.clone() };
         con.execute(
-            "UPDATE annotations SET text=?, note=?, chapter=?, pageno=? \
-             WHERE book_id=? AND datetime=? AND page_ref=?",
+            &format!("UPDATE annotations SET text=?, note=?, chapter=?, pageno=? WHERE {BY_REF}"),
             rusqlite::params![
                 value,
                 note,
@@ -246,20 +228,13 @@ pub async fn delete(Path(book_id): Path<i64>, Form(form): Form<DeleteForm>) -> R
         }
     }
     let con = db::open()?;
-    let kind = con
-        .prepare("SELECT type FROM annotations WHERE book_id=? AND datetime=? AND page_ref=?")
-        .and_then(|stmt| {
-            first_row(
-                stmt,
-                [book_id.to_string(), form.datetime.clone(), form.page_ref.clone()],
-            )
-        })
+    let kind = annotation_by_ref(&con, book_id, &form.datetime, &form.page_ref)
         .ok()
         .flatten()
         .and_then(|row| text(&row, "type"));
     con.execute(
-        "DELETE FROM annotations WHERE book_id=? AND datetime=? AND page_ref=?",
-        [book_id.to_string(), form.datetime, form.page_ref],
+        &format!("DELETE FROM annotations WHERE {BY_REF}"),
+        rusqlite::params![book_id, form.datetime, form.page_ref],
     )
     .ok();
     let anchor = if kind.as_deref() == Some("bookmark") {
@@ -268,6 +243,20 @@ pub async fn delete(Path(book_id): Path<i64>, Form(form): Form<DeleteForm>) -> R
         "highlights"
     };
     Ok(Redirect::to(&format!("/books/{book_id}#{anchor}")).into_response())
+}
+
+const BY_REF: &str = "book_id=? AND datetime=? AND page_ref=?";
+
+fn annotation_by_ref(
+    con: &rusqlite::Connection,
+    book_id: i64,
+    datetime: &str,
+    page_ref: &str,
+) -> rusqlite::Result<Option<Value>> {
+    first_row(
+        con.prepare(&format!("SELECT * FROM annotations WHERE {BY_REF}"))?,
+        rusqlite::params![book_id, datetime, page_ref],
+    )
 }
 
 pub(crate) fn insert(con: &rusqlite::Connection, book_id: i64, ann: &Value) {
