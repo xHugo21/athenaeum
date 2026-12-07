@@ -416,16 +416,11 @@
 </script>
 <script>
   let morphCover = null;
-  let skipSwap = false;
   document.addEventListener('click', e => {
     const plain = !(e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey);
-    skipSwap = plain && !!e.target.closest('#shelf-view a');
     if (morphCover) morphCover.style.viewTransitionName = '';
     morphCover = plain ? e.target.closest('a[href^="/books/"]')?.querySelector('.cover') : null;
     if (morphCover) morphCover.style.viewTransitionName = 'book-cover';
-  });
-  addEventListener('pageswap', e => {
-    if (skipSwap) e.viewTransition?.skipTransition();
   });
 </script>
 {% block scripts %}{% endblock %}
