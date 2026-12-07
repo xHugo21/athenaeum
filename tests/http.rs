@@ -303,7 +303,8 @@ async fn stats_and_calendar_render_their_numbers() {
 
     let (status, _, body) = send(&router, get("/stats")).await;
     assert_eq!(status, StatusCode::OK);
-    assert!(body.contains("Stats (KOReader only)"));
+    assert!(body.contains("<h1>Stats</h1>") && body.contains("KOReader only"), "the caveat is a subtitle");
+    assert!(body.contains("Longest day"));
     assert!(body.contains("<div class=\"v num\">200</div>"), "print pages read");
     assert!(body.contains("<div class=\"v num\">152</div>"), "KOReader pages read");
     assert!(body.contains("1 book not counted"), "missing print page counts");

@@ -765,7 +765,7 @@ fn day_tip(day: NaiveDate, seconds: i64, pages: i64) -> String {
 fn heat_cell(day: NaiveDate, seconds: i64, pages: i64, max_secs: i64) -> Json {
     json!([
         day_tip(day, seconds, pages),
-        round2((seconds as f64 / max_secs as f64).max(0.25)),
+        round2(((seconds as f64 / max_secs as f64 * 4.0).ceil() / 4.0).max(0.25)),
         day.format("%Y-%m-%d").to_string(),
         day.format("%Y-%m").to_string(),
     ])
