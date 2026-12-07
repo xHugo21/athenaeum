@@ -64,6 +64,7 @@ pub struct IndexEntry {
     pub title: String,
     pub author: Option<String>,
     pub md5: Option<String>,
+    pub koreader_ignored: Option<i64>,
 }
 
 pub struct BookIndex {
@@ -74,13 +75,14 @@ pub struct BookIndex {
 pub fn book_index(con: &Connection) -> rusqlite::Result<BookIndex> {
     let mut by_md5 = HashMap::new();
     let mut by_key: HashMap<(String, String), IndexEntry> = HashMap::new();
-    let mut stmt = con.prepare("SELECT id, title, author, md5 FROM books")?;
+    let mut stmt = con.prepare("SELECT id, title, author, md5, koreader_ignored FROM books")?;
     let rows = stmt.query_map([], |r| {
         Ok(IndexEntry {
             id: r.get(0)?,
             title: r.get(1)?,
             author: r.get(2)?,
             md5: r.get(3)?,
+            koreader_ignored: r.get(4)?,
         })
     })?;
     for row in rows {
@@ -122,6 +124,7 @@ pub fn remember_book(
         title: title.to_string(),
         author: author.map(str::to_string),
         md5: md5.map(str::to_string),
+        koreader_ignored: Some(0),
     };
     index
         .by_key

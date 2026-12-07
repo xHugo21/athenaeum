@@ -7,6 +7,7 @@ pub mod books;
 pub mod config;
 pub mod covers;
 pub mod db;
+pub mod import;
 pub mod koreader;
 pub mod lifespan;
 pub mod reading;

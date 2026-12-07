@@ -218,26 +218,19 @@ pub async fn save(Path(book_id): Path<i64>, Form(form): Form<SaveForm>) -> Respo
             .single()
             .map(|stamp| stamp.format("%Y-%m-%d %H:%M:%S").to_string())
             .unwrap_or_default();
-        let page_ref = format!("m:{}", hex::encode(token));
-        con.execute(
-            "INSERT INTO annotations (book_id, datetime, page_ref, type, text, note, chapter, pageno, total_pages, color) \
-             VALUES (?,?,?,?,?,?,?,?,?,?) \
-             ON CONFLICT(book_id, datetime, page_ref) DO UPDATE SET \
-             type=excluded.type, text=excluded.text, note=excluded.note, chapter=excluded.chapter, color=excluded.color",
-            rusqlite::params![
-                book_id,
-                stamp,
-                page_ref,
-                kind,
-                text_value,
-                note,
-                chapter,
-                pageno,
-                Option::<i64>::None,
-                Option::<String>::None
-            ],
-        )
-        .ok();
+        insert(
+            &con,
+            book_id,
+            &serde_json::json!({
+                "datetime": stamp,
+                "page": format!("m:{}", hex::encode(token)),
+                "type": kind,
+                "text": text_value,
+                "note": note,
+                "chapter": chapter,
+                "pageno": pageno,
+            }),
+        );
         if kind == "bookmark" {
             "bookmarks"
         } else {
@@ -285,6 +278,34 @@ pub async fn delete(Path(book_id): Path<i64>, Form(form): Form<DeleteForm>) -> R
         "highlights"
     };
     Redirect::to(&format!("/books/{book_id}#{anchor}")).into_response()
+}
+
+pub(crate) fn insert(con: &rusqlite::Connection, book_id: i64, ann: &Value) {
+    let page_ref = match ann.get("page") {
+        Some(Value::String(text)) => text.clone(),
+        Some(Value::Number(number)) => number.to_string(),
+        Some(Value::Bool(flag)) => (if *flag { "True" } else { "False" }).to_string(),
+        _ => "None".to_string(),
+    };
+    con.execute(
+        "INSERT INTO annotations (book_id, datetime, page_ref, type, text, note, chapter, pageno, total_pages, color) \
+         VALUES (?,?,?,?,?,?,?,?,?,?) \
+         ON CONFLICT(book_id, datetime, page_ref) DO UPDATE SET \
+         type=excluded.type, text=excluded.text, note=excluded.note, chapter=excluded.chapter, color=excluded.color",
+        rusqlite::params![
+            book_id,
+            text(ann, "datetime"),
+            page_ref,
+            text(ann, "type").unwrap_or_default(),
+            text(ann, "text"),
+            text(ann, "note"),
+            text(ann, "chapter"),
+            integer(ann, "pageno"),
+            integer(ann, "total_pages"),
+            text(ann, "color")
+        ],
+    )
+    .ok();
 }
 
 fn trimmed(value: &str) -> Option<String> {

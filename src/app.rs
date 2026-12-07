@@ -29,6 +29,8 @@ pub fn router() -> Router {
         .route("/api/books.json", get(crate::api::books_json))
         .route("/api/search", get(crate::api::search))
         .route("/db/download", get(crate::api::download_db))
+        .route("/api/plugin/import", post(crate::import::plugin))
+        .route("/import", post(crate::import::upload))
         .route("/vocabulary", get(crate::vocabulary::list))
         .route("/vocabulary/study", get(crate::vocabulary::study))
         .route("/vocabulary/learn", post(crate::vocabulary::learn))
