@@ -26,7 +26,7 @@ fn setup(password: &str, seed: impl FnOnce(&Connection)) -> (MutexGuard<'static,
     std::env::remove_var("ATHENAEUM_STUB_HTTP");
     lifespan::run(&path).unwrap();
     {
-        let con = db::open(&path).unwrap();
+        let con = db::open_at(&path).unwrap();
         seed(&con);
         reading::rebuild_aggregates(&con).unwrap();
     }
@@ -144,7 +144,7 @@ fn header_value(headers: &HeaderMap, name: header::HeaderName) -> String {
 }
 
 fn count(sql: &str) -> i64 {
-    db::open(&config::db_path())
+    db::open()
         .unwrap()
         .query_row(sql, [], |row| row.get(0))
         .unwrap()
@@ -207,7 +207,7 @@ async fn book_mutations_land() {
     .await;
     assert_eq!(status, StatusCode::SEE_OTHER);
     assert_eq!(header_value(&headers, header::LOCATION), "/books/2");
-    let con = db::open(&config::db_path()).unwrap();
+    let con = db::open().unwrap();
     let (rating, review): (f64, String) = con
         .query_row("SELECT rating, review FROM books WHERE id=2", [], |row| {
             Ok((row.get(0)?, row.get(1)?))
@@ -267,7 +267,7 @@ async fn add_book_validates_and_creates() {
     .await;
     assert_eq!(status, StatusCode::SEE_OTHER);
     assert_eq!(header_value(&headers, header::LOCATION), "/?added=1");
-    let con = db::open(&config::db_path()).unwrap();
+    let con = db::open().unwrap();
     let (title, pages, status): (String, i64, String) = con
         .query_row(
             "SELECT title, total_pages, status FROM books WHERE title='Rayuela'",
@@ -588,7 +588,7 @@ async fn plugin_import_writes_books_sessions_annotations_and_words() {
     let (status, _, body) = send(&router, post_json("/api/plugin/import", &payload, Some("k3y"))).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body, r#"{"message":"Upload successful","created":1}"#);
-    let con = db::open(&config::db_path()).unwrap();
+    let con = db::open().unwrap();
     let (title, author, status): (String, String, String) = con
         .query_row(
             "SELECT title, author, status FROM books WHERE md5='ffff'",

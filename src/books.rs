@@ -11,7 +11,7 @@ use serde_json::{Map, Value};
 use crate::app::AppState;
 use crate::auth::{request_ctx, session_active};
 use crate::config;
-use crate::db;
+use crate::db::{self, DbError};
 use crate::reading::{pages_read_equiv, read_pct};
 use crate::templates;
 
@@ -51,11 +51,9 @@ pub async fn index(
     uri: Uri,
     Query(params): Query<HashMap<String, String>>,
     headers: HeaderMap,
-) -> Html<String> {
-    match build_index(&params, &headers, &uri) {
-        Ok(context) => Html(templates::render(&state.env, "index.html", context)),
-        Err(error) => Html(format!("database error: {error}")),
-    }
+) -> Result<Html<String>, DbError> {
+    let context = build_index(&params, &headers, &uri)?;
+    Ok(Html(templates::render(&state.env, "index.html", context)))
 }
 
 fn build_index(
@@ -88,7 +86,7 @@ fn build_index(
         rating = "any".to_string();
     }
 
-    let con = db::open(&config::db_path())?;
+    let con = db::open()?;
 
     let mut books = select_books(&con, &sort_sql(&sort, &dir))?;
     let (labels, book_labels) = select_labels(&con)?;
@@ -359,12 +357,11 @@ pub async fn detail(
     PathParam(book_id): PathParam<i64>,
     uri: Uri,
     headers: HeaderMap,
-) -> Response {
-    match build_detail(book_id, &headers, &uri) {
-        Ok(Some(context)) => Html(templates::render(&state.env, "book.html", context)).into_response(),
-        Ok(None) => Redirect::to("/").into_response(),
-        Err(error) => (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()).into_response(),
-    }
+) -> Result<Response, DbError> {
+    Ok(match build_detail(book_id, &headers, &uri)? {
+        Some(context) => Html(templates::render(&state.env, "book.html", context)).into_response(),
+        None => Redirect::to("/").into_response(),
+    })
 }
 
 fn build_detail(
@@ -372,7 +369,7 @@ fn build_detail(
     headers: &HeaderMap,
     uri: &Uri,
 ) -> rusqlite::Result<Option<Value>> {
-    let con = db::open(&config::db_path())?;
+    let con = db::open()?;
     let Some(book) = first_row(con.prepare("SELECT * FROM books WHERE id=?")?, [book_id])? else {
         return Ok(None);
     };
@@ -489,15 +486,10 @@ pub async fn edit_form(
     PathParam(book_id): PathParam<i64>,
     uri: Uri,
     headers: HeaderMap,
-) -> Response {
-    let con = match db::open(&config::db_path()) {
-        Ok(con) => con,
-        Err(error) => return (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()).into_response(),
-    };
-    let book = match first_row(con.prepare("SELECT * FROM books WHERE id=?").unwrap(), [book_id]) {
-        Ok(Some(book)) => book,
-        Ok(None) => return Redirect::to("/").into_response(),
-        Err(error) => return (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()).into_response(),
+) -> Result<Response, DbError> {
+    let con = db::open()?;
+    let Some(book) = first_row(con.prepare("SELECT * FROM books WHERE id=?")?, [book_id])? else {
+        return Ok(Redirect::to("/").into_response());
     };
     let context = serde_json::json!({
         "b": book,
@@ -506,12 +498,11 @@ pub async fn edit_form(
         "static_v": config::static_v(),
         "request": request_ctx(&uri),
     });
-    Html(templates::render(&state.env, "book_edit.html", context)).into_response()
+    Ok(Html(templates::render(&state.env, "book_edit.html", context)).into_response())
 }
 
 #[derive(Deserialize)]
-pub struct AddForm {
-    pub title: Option<String>,
+pub struct AddForm {    pub title: Option<String>,
     #[serde(default)]
     pub author: String,
     #[serde(default)]
@@ -526,9 +517,9 @@ pub struct AddForm {
     pub review: String,
 }
 
-pub async fn add(Form(form): Form<AddForm>) -> Response {
+pub async fn add(Form(form): Form<AddForm>) -> Result<Response, DbError> {
     if form.title.as_deref().unwrap_or_default().is_empty() {
-        return validation_error("missing", "title", "Field required", Value::Null);
+        return Ok(validation_error("missing", "title", "Field required", Value::Null));
     }
     let raw_title = form.title.clone().unwrap_or_default();
     let rating = match form.rating.trim() {
@@ -536,12 +527,12 @@ pub async fn add(Form(form): Form<AddForm>) -> Response {
         value => match value.parse::<f64>() {
             Ok(parsed) => snap_rating(parsed),
             Err(_) => {
-                return validation_error(
+                return Ok(validation_error(
                     "float_parsing",
                     "rating",
                     "Input should be a valid number, unable to parse string as a number",
                     Value::from(value),
-                )
+                ))
             }
         },
     };
@@ -565,11 +556,8 @@ pub async fn add(Form(form): Form<AddForm>) -> Response {
     } else {
         Some(form.author.trim().to_string())
     };
-    let con = match db::open(&config::db_path()) {
-        Ok(con) => con,
-        Err(error) => return (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()).into_response(),
-    };
-    let inserted = con.execute(
+    let con = db::open()?;
+    con.execute(
         "INSERT INTO books (title, author, isbn, source, pages_read, total_pages, print_pages, \
          isbn_pages, rating, review, status, added_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
         params![
@@ -586,17 +574,12 @@ pub async fn add(Form(form): Form<AddForm>) -> Response {
             "finished",
             config::now(),
         ],
-    );
-    let book_id = match inserted {
-        Ok(_) => con.last_insert_rowid(),
-        Err(error) => {
-            return (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()).into_response()
-        }
-    };
+    )?;
+    let book_id = con.last_insert_rowid();
     if !isbn.is_empty() {
         fetch_cover(book_id, &isbn).await;
     }
-    Redirect::to("/?added=1").into_response()
+    Ok(Redirect::to("/?added=1").into_response())
 }
 
 #[derive(Deserialize)]
@@ -622,7 +605,7 @@ pub async fn rate(PathParam(book_id): PathParam<i64>, Form(form): Form<RateForm>
             }
         },
     };
-    if let Ok(con) = db::open(&config::db_path()) {
+    if let Ok(con) = db::open() {
         con.execute(
             "UPDATE books SET rating=?, review=? WHERE id=?",
             params![
@@ -653,18 +636,14 @@ pub struct EditForm {
     pub print_pages: String,
 }
 
-pub async fn edit(PathParam(book_id): PathParam<i64>, Form(form): Form<EditForm>) -> Response {
+pub async fn edit(PathParam(book_id): PathParam<i64>, Form(form): Form<EditForm>) -> Result<Response, DbError> {
     if form.title.as_deref().unwrap_or_default().is_empty() {
-        return validation_error("missing", "title", "Field required", Value::Null);
+        return Ok(validation_error("missing", "title", "Field required", Value::Null));
     }
     let raw_title = form.title.clone().unwrap_or_default();
-    let con = match db::open(&config::db_path()) {
-        Ok(con) => con,
-        Err(error) => return (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()).into_response(),
-    };
-    let row = first_row(con.prepare("SELECT * FROM books WHERE id=?").unwrap(), [book_id]);
-    let Ok(Some(book)) = row else {
-        return Redirect::to("/").into_response();
+    let con = db::open()?;
+    let Some(book) = first_row(con.prepare("SELECT * FROM books WHERE id=?")?, [book_id])? else {
+        return Ok(Redirect::to("/").into_response());
     };
     let isbn = clean_isbn(&form.isbn);
     let previous_isbn = text(&book, "isbn");
@@ -733,7 +712,7 @@ pub async fn edit(PathParam(book_id): PathParam<i64>, Form(form): Form<EditForm>
     if !isbn.is_empty() && !keep_cover {
         fetch_cover(book_id, &isbn).await;
     }
-    Redirect::to(&format!("/books/{book_id}")).into_response()
+    Ok(Redirect::to(&format!("/books/{book_id}")).into_response())
 }
 
 #[derive(Deserialize)]
@@ -747,14 +726,14 @@ pub async fn set_status(PathParam(book_id): PathParam<i64>, Form(form): Form<Sta
         value @ ("reading" | "finished" | "abandoned") => value,
         _ => "reading",
     };
-    if let Ok(con) = db::open(&config::db_path()) {
+    if let Ok(con) = db::open() {
         con.execute("UPDATE books SET status=? WHERE id=?", (status, book_id)).ok();
     }
     Redirect::to(&format!("/books/{book_id}")).into_response()
 }
 
 pub async fn clear_stats(PathParam(book_id): PathParam<i64>) -> Response {
-    if let Ok(con) = db::open(&config::db_path()) {
+    if let Ok(con) = db::open() {
         con.execute("DELETE FROM sessions WHERE book_id=?", [book_id]).ok();
         con.execute(
             "UPDATE books SET koreader_ignored=1, total_seconds=0, pages_read=0, total_pages=NULL, \
@@ -768,14 +747,14 @@ pub async fn clear_stats(PathParam(book_id): PathParam<i64>) -> Response {
 }
 
 pub async fn count_koreader(PathParam(book_id): PathParam<i64>) -> Response {
-    if let Ok(con) = db::open(&config::db_path()) {
+    if let Ok(con) = db::open() {
         con.execute("UPDATE books SET koreader_ignored=0 WHERE id=?", [book_id]).ok();
     }
     Redirect::to(&format!("/books/{book_id}")).into_response()
 }
 
 pub async fn delete_book(PathParam(book_id): PathParam<i64>) -> Response {
-    if let Ok(con) = db::open(&config::db_path()) {
+    if let Ok(con) = db::open() {
         con.execute("DELETE FROM books WHERE id=?", [book_id]).ok();
     }
     drop_cover(book_id);
@@ -815,7 +794,7 @@ pub async fn set_labels(PathParam(book_id): PathParam<i64>, Form(form): Form<Lab
             names.push(name);
         }
     }
-    if let Ok(con) = db::open(&config::db_path()) {
+    if let Ok(con) = db::open() {
         let exists: Option<i64> = con
             .query_row("SELECT 1 FROM books WHERE id=?", [book_id], |row| row.get(0))
             .ok();
@@ -857,7 +836,7 @@ pub async fn bulk(Form(form): Form<BulkForm>) -> Response {
     book_ids.truncate(500);
     let target = safe_next(if form.next.is_empty() { "/" } else { &form.next });
     if !book_ids.is_empty() {
-        if let Ok(con) = db::open(&config::db_path()) {
+        if let Ok(con) = db::open() {
             match form.action.as_str() {
                 "label" => {
                     let name = clean_label(&form.label);
@@ -905,7 +884,7 @@ pub struct RenameForm {
 pub async fn rename_label(PathParam(label_id): PathParam<i64>, Form(form): Form<RenameForm>) -> Response {
     let name = clean_label(&form.name);
     if !name.is_empty() {
-        if let Ok(con) = db::open(&config::db_path()) {
+        if let Ok(con) = db::open() {
             let old: Option<i64> = con
                 .query_row("SELECT id FROM labels WHERE id=?", [label_id], |row| row.get(0))
                 .ok();
@@ -934,7 +913,7 @@ pub async fn rename_label(PathParam(label_id): PathParam<i64>, Form(form): Form<
 }
 
 pub async fn delete_label(PathParam(label_id): PathParam<i64>, Form(form): Form<RenameForm>) -> Response {
-    if let Ok(con) = db::open(&config::db_path()) {
+    if let Ok(con) = db::open() {
         con.execute("DELETE FROM labels WHERE id=?", [label_id]).ok();
     }
     Redirect::to(&safe_next(if form.next.is_empty() { "/" } else { &form.next })).into_response()

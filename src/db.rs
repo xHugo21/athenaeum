@@ -1,11 +1,31 @@
 use std::path::Path;
 
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
 use rusqlite::types::Value;
 use rusqlite::{Connection, OptionalExtension};
 
 pub const SCHEMA: &str = include_str!("schema.sql");
 
-pub fn open(path: &Path) -> rusqlite::Result<Connection> {
+pub struct DbError(pub rusqlite::Error);
+
+impl From<rusqlite::Error> for DbError {
+    fn from(error: rusqlite::Error) -> Self {
+        DbError(error)
+    }
+}
+
+impl IntoResponse for DbError {
+    fn into_response(self) -> Response {
+        (StatusCode::INTERNAL_SERVER_ERROR, self.0.to_string()).into_response()
+    }
+}
+
+pub fn open() -> rusqlite::Result<Connection> {
+    open_at(&crate::config::db_path())
+}
+
+pub fn open_at(path: &Path) -> rusqlite::Result<Connection> {
     let con = Connection::open(path)?;
     con.query_row("PRAGMA journal_mode=WAL", [], |_| Ok(()))?;
     con.execute_batch(
@@ -112,7 +132,7 @@ pub fn migrate(con: &Connection) -> rusqlite::Result<()> {
 }
 
 pub fn startup(path: &Path) -> rusqlite::Result<Connection> {
-    let con = open(path)?;
+    let con = open_at(path)?;
     con.execute_batch(SCHEMA)?;
     migrate(&con)?;
     Ok(con)

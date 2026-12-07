@@ -91,7 +91,7 @@ pub async fn serve(PathParam(file): PathParam<String>, Query(params): Query<Hash
         return response;
     }
 
-    let pending = db::open(&config::db_path())
+    let pending = db::open()
         .ok()
         .and_then(|con| {
             con.query_row(
@@ -149,7 +149,7 @@ pub async fn fetch_cover(book_id: i64, isbn: &str) -> Option<std::path::PathBuf>
     match data {
         Some(bytes) => Some(write_fetched_cover(book_id, &bytes)),
         None => {
-            if let Ok(con) = db::open(&config::db_path()) {
+            if let Ok(con) = db::open() {
                 con.execute("UPDATE books SET cover_failed=1 WHERE id=?", [book_id])
                     .ok();
             }
@@ -165,7 +165,7 @@ fn write_fetched_cover(book_id: i64, data: &[u8]) -> std::path::PathBuf {
     }
     std::fs::write(&path, data).ok();
     let (background, foreground) = spine_colors(&path);
-    if let Ok(con) = db::open(&config::db_path()) {
+    if let Ok(con) = db::open() {
         con.execute(
             "UPDATE books SET cover_custom=0, spine_bg=?, spine_fg=? WHERE id=?",
             (background, foreground, book_id),
@@ -199,7 +199,7 @@ pub async fn upload(PathParam(book_id): PathParam<i64>, mut multipart: Multipart
         }
         std::fs::write(&path, &data).ok();
         let (background, foreground) = spine_colors(&path);
-        if let Ok(con) = db::open(&config::db_path()) {
+        if let Ok(con) = db::open() {
             con.execute(
                 "UPDATE books SET cover_custom=1, cover_failed=0, spine_bg=?, spine_fg=? WHERE id=?",
                 (background, foreground, book_id),
@@ -216,7 +216,7 @@ pub async fn remove(PathParam(book_id): PathParam<i64>) -> Response {
     if path.exists() {
         std::fs::remove_file(&path).ok();
     }
-    if let Ok(con) = db::open(&config::db_path()) {
+    if let Ok(con) = db::open() {
         con.execute(
             "UPDATE books SET cover_failed=0, cover_custom=0, spine_bg=NULL, spine_fg=NULL WHERE id=?",
             [book_id],

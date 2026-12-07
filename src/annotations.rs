@@ -14,21 +14,18 @@ use crate::app::AppState;
 use crate::auth::{request_ctx, session_active};
 use crate::books::{first_row, integer, rows, text};
 use crate::config;
-use crate::db;
+use crate::db::{self, DbError};
 use crate::templates::render;
 
-pub async fn markdown(Path(book_id): Path<i64>) -> Response {
-    let con = match db::open(&config::db_path()) {
-        Ok(con) => con,
-        Err(error) => return (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()).into_response(),
-    };
+pub async fn markdown(Path(book_id): Path<i64>) -> Result<Response, DbError> {
+    let con = db::open()?;
     let book = con
         .prepare("SELECT title, author FROM books WHERE id=?")
         .and_then(|stmt| first_row(stmt, [book_id]))
         .ok()
         .flatten();
     let Some(book) = book else {
-        return Redirect::to("/").into_response();
+        return Ok(Redirect::to("/").into_response());
     };
     let anns = con
         .prepare("SELECT * FROM annotations WHERE book_id=? ORDER BY pageno, datetime")
@@ -87,7 +84,7 @@ pub async fn markdown(Path(book_id): Path<i64>) -> Response {
         }
     }
     let body = format!("{}\n", out.join("\n").trim_end());
-    (
+    Ok((
         StatusCode::OK,
         [
             (CONTENT_TYPE, "text/markdown; charset=utf-8".to_string()),
@@ -98,7 +95,7 @@ pub async fn markdown(Path(book_id): Path<i64>) -> Response {
         ],
         body,
     )
-        .into_response()
+        .into_response())
 }
 
 pub async fn edit_form(
@@ -107,18 +104,15 @@ pub async fn edit_form(
     uri: Uri,
     Query(params): Query<HashMap<String, String>>,
     headers: HeaderMap,
-) -> Response {
-    let con = match db::open(&config::db_path()) {
-        Ok(con) => con,
-        Err(error) => return (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()).into_response(),
-    };
+) -> Result<Response, DbError> {
+    let con = db::open()?;
     let book = con
         .prepare("SELECT * FROM books WHERE id=?")
         .and_then(|stmt| first_row(stmt, [book_id]))
         .ok()
         .flatten();
     let Some(book) = book else {
-        return Redirect::to("/").into_response();
+        return Ok(Redirect::to("/").into_response());
     };
     let annotation = con
         .prepare("SELECT * FROM annotations WHERE book_id=? AND datetime=? AND page_ref=?")
@@ -142,7 +136,7 @@ pub async fn edit_form(
         "static_v": config::static_v(),
         "request": request_ctx(&uri),
     });
-    Html(render(&state.env, "annotation_edit.html", context)).into_response()
+    Ok(Html(render(&state.env, "annotation_edit.html", context)).into_response())
 }
 
 #[derive(Deserialize)]
@@ -161,7 +155,7 @@ pub struct SaveForm {
     pub page_ref: String,
 }
 
-pub async fn save(Path(book_id): Path<i64>, Form(form): Form<SaveForm>) -> Response {
+pub async fn save(Path(book_id): Path<i64>, Form(form): Form<SaveForm>) -> Result<Response, DbError> {
     let text_value = trimmed(&form.text);
     let note = trimmed(&form.note);
     let chapter = trimmed(&form.chapter);
@@ -170,10 +164,7 @@ pub async fn save(Path(book_id): Path<i64>, Form(form): Form<SaveForm>) -> Respo
     } else {
         None
     };
-    let con = match db::open(&config::db_path()) {
-        Ok(con) => con,
-        Err(error) => return (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()).into_response(),
-    };
+    let con = db::open()?;
     let anchor = if !form.datetime.is_empty() && !form.page_ref.is_empty() {
         let row = con
             .prepare("SELECT type, text FROM annotations WHERE book_id=? AND datetime=? AND page_ref=?")
@@ -186,7 +177,7 @@ pub async fn save(Path(book_id): Path<i64>, Form(form): Form<SaveForm>) -> Respo
             .ok()
             .flatten();
         let Some(row) = row else {
-            return Redirect::to(&format!("/books/{book_id}#highlights")).into_response();
+            return Ok(Redirect::to(&format!("/books/{book_id}#highlights")).into_response());
         };
         let bookmark = text(&row, "type").as_deref() == Some("bookmark");
         let value = if bookmark { text(&row, "text") } else { text_value.clone() };
@@ -237,7 +228,7 @@ pub async fn save(Path(book_id): Path<i64>, Form(form): Form<SaveForm>) -> Respo
             "highlights"
         }
     };
-    Redirect::to(&format!("/books/{book_id}#{anchor}")).into_response()
+    Ok(Redirect::to(&format!("/books/{book_id}#{anchor}")).into_response())
 }
 
 #[derive(Deserialize)]
@@ -246,16 +237,13 @@ pub struct DeleteForm {
     pub page_ref: String,
 }
 
-pub async fn delete(Path(book_id): Path<i64>, Form(form): Form<DeleteForm>) -> Response {
+pub async fn delete(Path(book_id): Path<i64>, Form(form): Form<DeleteForm>) -> Result<Response, DbError> {
     for (field, value) in [("datetime", &form.datetime), ("page_ref", &form.page_ref)] {
         if value.is_empty() {
-            return crate::books::validation_error("missing", field, "Field required", Value::Null);
+            return Ok(crate::books::validation_error("missing", field, "Field required", Value::Null));
         }
     }
-    let con = match db::open(&config::db_path()) {
-        Ok(con) => con,
-        Err(error) => return (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()).into_response(),
-    };
+    let con = db::open()?;
     let kind = con
         .prepare("SELECT type FROM annotations WHERE book_id=? AND datetime=? AND page_ref=?")
         .and_then(|stmt| {
@@ -277,7 +265,7 @@ pub async fn delete(Path(book_id): Path<i64>, Form(form): Form<DeleteForm>) -> R
     } else {
         "highlights"
     };
-    Redirect::to(&format!("/books/{book_id}#{anchor}")).into_response()
+    Ok(Redirect::to(&format!("/books/{book_id}#{anchor}")).into_response())
 }
 
 pub(crate) fn insert(con: &rusqlite::Connection, book_id: i64, ann: &Value) {

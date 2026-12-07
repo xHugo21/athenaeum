@@ -33,7 +33,7 @@ fn fresh_db(name: &str) -> (Connection, PathBuf) {
     let work = work_dir(name);
     let path = work.join("athenaeum.db");
     std::env::set_var("ATHENAEUM_DB", &path);
-    let con = athenaeum::db::open(&path).unwrap();
+    let con = athenaeum::db::open_at(&path).unwrap();
     con.execute_batch(athenaeum::db::SCHEMA).unwrap();
     (con, work)
 }

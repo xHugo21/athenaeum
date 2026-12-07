@@ -5,8 +5,7 @@ use axum::http::header::{HeaderValue, CACHE_CONTROL, CONTENT_DISPOSITION, CONTEN
 use axum::response::{IntoResponse, Response};
 use serde_json::{json, Value};
 
-use crate::config;
-use crate::db;
+use crate::db::{self, DbError};
 
 pub fn clean_isbn(isbn: &str) -> String {
     isbn.chars()
@@ -22,54 +21,38 @@ fn no_store(body: Value) -> Response {
     response
 }
 
-pub async fn books_json() -> Response {
-    let rows = match db::open(&config::db_path()) {
-        Ok(con) => {
-            let mut stmt = match con.prepare(
-                "SELECT id, title, author, status FROM books \
-                 ORDER BY COALESCE(last_read_at, added_at) DESC, id DESC",
-            ) {
-                Ok(stmt) => stmt,
-                Err(error) => return (axum::http::StatusCode::INTERNAL_SERVER_ERROR, error.to_string()).into_response(),
-            };
-            let mut rows = stmt.query([]).unwrap();
-            let mut out = Vec::new();
-            while let Some(row) = rows.next().unwrap() {
-                let id: i64 = row.get(0).unwrap();
-                let title: String = row.get(1).unwrap();
-                let author: Option<String> = row.get(2).unwrap();
-                let status: String = row.get(3).unwrap();
-                out.push(json!({
-                    "id": id,
-                    "title": title,
-                    "author": author,
-                    "status": status,
-                }));
-            }
-            out
-        }
-        Err(error) => {
-            return (axum::http::StatusCode::INTERNAL_SERVER_ERROR, error.to_string()).into_response()
-        }
-    };
-    no_store(Value::Array(rows))
+pub async fn books_json() -> Result<Response, DbError> {
+    let con = db::open()?;
+    let mut stmt = con.prepare(
+        "SELECT id, title, author, status FROM books \
+         ORDER BY COALESCE(last_read_at, added_at) DESC, id DESC",
+    )?;
+    let mut rows = stmt.query([])?;
+    let mut out = Vec::new();
+    while let Some(row) = rows.next()? {
+        let id: i64 = row.get(0)?;
+        let title: String = row.get(1)?;
+        let author: Option<String> = row.get(2)?;
+        let status: String = row.get(3)?;
+        out.push(json!({
+            "id": id,
+            "title": title,
+            "author": author,
+            "status": status,
+        }));
+    }
+    Ok(no_store(Value::Array(out)))
 }
 
-pub async fn download_db() -> Response {
+pub async fn download_db() -> Result<Response, DbError> {
     let path = std::env::temp_dir().join(format!("athenaeum-download-{}.db", std::process::id()));
     let _ = std::fs::remove_file(&path);
-    let result = (|| -> rusqlite::Result<()> {
-        let con = db::open(&config::db_path())?;
-        con.execute(&format!("VACUUM INTO '{}'", path.display()), [])?;
-        Ok(())
-    })();
-    if let Err(error) = result {
-        return (axum::http::StatusCode::INTERNAL_SERVER_ERROR, error.to_string()).into_response();
-    }
+    let con = db::open()?;
+    con.execute(&format!("VACUUM INTO '{}'", path.display()), [])?;
     let data = match std::fs::read(&path) {
         Ok(data) => data,
         Err(error) => {
-            return (axum::http::StatusCode::INTERNAL_SERVER_ERROR, error.to_string()).into_response()
+            return Ok((axum::http::StatusCode::INTERNAL_SERVER_ERROR, error.to_string()).into_response())
         }
     };
     let _ = std::fs::remove_file(&path);
@@ -82,7 +65,7 @@ pub async fn download_db() -> Response {
         CONTENT_DISPOSITION,
         HeaderValue::from_static("attachment; filename=\"athenaeum.db\""),
     );
-    response
+    Ok(response)
 }
 
 pub async fn search(Query(params): Query<HashMap<String, String>>) -> Response {

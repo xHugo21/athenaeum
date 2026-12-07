@@ -59,7 +59,7 @@ pub async fn list(
         if where_clauses.is_empty() { "" } else { " WHERE " },
         where_clauses.join(" AND ")
     );
-    let (words, pending, learned, studiable) = match db::open(&config::db_path()) {
+    let (words, pending, learned, studiable) = match db::open() {
         Ok(con) => {
             let mut words = con
                 .prepare(&sql)
@@ -128,7 +128,7 @@ pub async fn study(
     if side == "definition" && !entry.is_null() && entry.get("definition").is_some_and(Value::is_null) {
         let current = text(&entry, "word").unwrap_or_default();
         if let Some(definition) = fetch_definition(&current).await {
-            if let Ok(con) = db::open(&config::db_path()) {
+            if let Ok(con) = db::open() {
                 con.execute(
                     "UPDATE vocabulary SET definition=? WHERE word=?",
                     rusqlite::params![definition, current],
@@ -179,7 +179,7 @@ pub async fn study(
 }
 
 fn study_state(word: &str) -> (Vec<String>, Value, i64) {
-    let Ok(con) = db::open(&config::db_path()) else {
+    let Ok(con) = db::open() else {
         return (Vec::new(), Value::Null, 0);
     };
     let queue: Vec<String> = con
@@ -255,7 +255,7 @@ pub async fn learn(Form(form): Form<LearnForm>) -> Response {
             }
         }
     };
-    if let Ok(con) = db::open(&config::db_path()) {
+    if let Ok(con) = db::open() {
         con.execute(
             "UPDATE vocabulary SET learned=? WHERE word=?",
             rusqlite::params![flag, form.word],
@@ -278,7 +278,7 @@ pub async fn define(headers: HeaderMap, Form(form): Form<DefineForm>) -> Respons
     }
     let definition = fetch_definition(&form.word).await;
     if let Some(definition) = &definition {
-        if let Ok(con) = db::open(&config::db_path()) {
+        if let Ok(con) = db::open() {
             con.execute(
                 "UPDATE vocabulary SET definition=? WHERE word=?",
                 rusqlite::params![definition, form.word],

@@ -7,7 +7,7 @@ use serde_json::{json, Value};
 use crate::annotations::insert;
 use crate::books::integer;
 use crate::config;
-use crate::db;
+use crate::db::{self, DbError};
 use crate::koreader::{norm, parse_koreader};
 use crate::reading::{book_index, find_book, rebuild_aggregates, remember_book};
 
@@ -21,7 +21,7 @@ fn collapse(value: Option<&Value>) -> String {
     text_of(value).split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-pub async fn plugin(Json(body): Json<Value>) -> Response {
+pub async fn plugin(Json(body): Json<Value>) -> Result<Response, DbError> {
     let version = body
         .get("version")
         .and_then(Value::as_str)
@@ -34,11 +34,11 @@ pub async fn plugin(Json(body): Json<Value>) -> Response {
             .collect::<Option<Vec<i64>>>()
             .is_some_and(|parts| (parts[0], parts[1], parts[2]) >= (0, 3, 4));
     if !supported {
-        return (
+        return Ok((
             StatusCode::BAD_REQUEST,
             Json(json!({ "error": "Unsupported plugin version, need >=0.3.4" })),
         )
-            .into_response();
+            .into_response());
     }
     let annotations = body
         .get("annotations")
@@ -56,21 +56,15 @@ pub async fn plugin(Json(body): Json<Value>) -> Response {
         })
     });
     if bad_type {
-        return (
+        return Ok((
             StatusCode::BAD_REQUEST,
             Json(json!({ "error": "Annotation type is required: bookmark, highlight or note" })),
         )
-            .into_response();
+            .into_response());
     }
 
-    let con = match db::open(&config::db_path()) {
-        Ok(con) => con,
-        Err(error) => return (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()).into_response(),
-    };
-    let mut index = match book_index(&con) {
-        Ok(index) => index,
-        Err(error) => return (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()).into_response(),
-    };
+    let con = db::open()?;
+    let mut index = book_index(&con)?;
     let mut created = 0;
     let books = body.get("books").and_then(Value::as_array).cloned().unwrap_or_default();
     let stats = body.get("stats").and_then(Value::as_array).cloned().unwrap_or_default();
@@ -203,10 +197,10 @@ pub async fn plugin(Json(body): Json<Value>) -> Response {
     }
     rebuild_aggregates(&con).ok();
     mark_finished(&con);
-    Json(json!({ "message": "Upload successful", "created": created })).into_response()
+    Ok(Json(json!({ "message": "Upload successful", "created": created })).into_response())
 }
 
-pub async fn upload(mut multipart: Multipart) -> Response {
+pub async fn upload(mut multipart: Multipart) -> Result<Response, DbError> {
     let mut data = Vec::new();
     while let Some(field) = multipart.next_field().await.ok().flatten() {
         if field.name() == Some("file") {
@@ -214,20 +208,14 @@ pub async fn upload(mut multipart: Multipart) -> Response {
         }
     }
     if data.len() > MAX_UPLOAD {
-        return Redirect::to("/?error=File%20too%20large").into_response();
+        return Ok(Redirect::to("/?error=File%20too%20large").into_response());
     }
     let stats = match parse_koreader(&data) {
         Ok(stats) => stats,
-        Err(error) => return Redirect::to(&format!("/?error={}", quote_url(error))).into_response(),
+        Err(error) => return Ok(Redirect::to(&format!("/?error={}", quote_url(error))).into_response()),
     };
-    let con = match db::open(&config::db_path()) {
-        Ok(con) => con,
-        Err(error) => return (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()).into_response(),
-    };
-    let mut index = match book_index(&con) {
-        Ok(index) => index,
-        Err(error) => return (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()).into_response(),
-    };
+    let con = db::open()?;
+    let mut index = book_index(&con)?;
     let mut created = 0;
     for stats in stats {
         let found = find_book(&index, &stats.title, stats.author.as_deref(), stats.md5.as_deref())
@@ -296,7 +284,7 @@ pub async fn upload(mut multipart: Multipart) -> Response {
     }
     rebuild_aggregates(&con).ok();
     mark_finished(&con);
-    Redirect::to(&format!("/?imported={created}")).into_response()
+    Ok(Redirect::to(&format!("/?imported={created}")).into_response())
 }
 
 fn add_book_row(

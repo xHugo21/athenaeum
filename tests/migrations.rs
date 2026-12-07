@@ -97,7 +97,7 @@ fn startup_matches_reference_dumps() {
 
         athenaeum::db::startup(&db_path).unwrap();
 
-        let rerun = athenaeum::db::open(&db_path).unwrap();
+        let rerun = athenaeum::db::open_at(&db_path).unwrap();
         athenaeum::db::migrate(&rerun).unwrap();
         drop(rerun);
 

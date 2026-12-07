@@ -33,7 +33,7 @@ pub async fn list(
 }
 
 fn list_books() -> rusqlite::Result<Vec<Value>> {
-    let con = db::open(&config::db_path())?;
+    let con = db::open()?;
     let mut stmt = con.prepare("SELECT * FROM tbr ORDER BY added_at DESC, id DESC")?;
     let mut rows = stmt.query([])?;
     let mut out = Vec::new();
@@ -63,7 +63,7 @@ pub async fn add(Form(form): Form<TbrForm>) -> Response {
             .as_deref()
             .map(str::trim)
             .filter(|value| !value.is_empty());
-        if let Ok(con) = db::open(&config::db_path()) {
+        if let Ok(con) = db::open() {
             con.execute(
                 "INSERT INTO tbr (title, author, added_at) VALUES (?,?,?)",
                 (title, author, config::now()),
@@ -75,7 +75,7 @@ pub async fn add(Form(form): Form<TbrForm>) -> Response {
 }
 
 pub async fn delete(Path(book_id): Path<i64>) -> Response {
-    if let Ok(con) = db::open(&config::db_path()) {
+    if let Ok(con) = db::open() {
         con.execute("DELETE FROM tbr WHERE id=?", [book_id]).ok();
     }
     Redirect::to("/tbr").into_response()

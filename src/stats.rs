@@ -15,7 +15,7 @@ use crate::app::AppState;
 use crate::auth::{request_ctx, session_active};
 use crate::books::{first_row, integer, rows, text};
 use crate::config;
-use crate::db;
+use crate::db::{self, DbError};
 use crate::reading::pages_read_equiv;
 use crate::templates::{read_hm, render};
 
@@ -27,11 +27,9 @@ pub async fn stats(
     uri: Uri,
     Query(params): Query<HashMap<String, String>>,
     headers: HeaderMap,
-) -> Html<String> {
-    match build_stats(&params, &headers, &uri) {
-        Ok(context) => Html(render(&state.env, "stats.html", context)),
-        Err(error) => Html(format!("database error: {error}")),
-    }
+) -> Result<Html<String>, DbError> {
+    let context = build_stats(&params, &headers, &uri)?;
+    Ok(Html(render(&state.env, "stats.html", context)))
 }
 
 fn build_stats(
@@ -40,7 +38,7 @@ fn build_stats(
     uri: &Uri,
 ) -> rusqlite::Result<Json> {
     let today = config::today();
-    let con = db::open(&config::db_path())?;
+    let con = db::open()?;
     let years: Vec<i64> = rows(
         con.prepare("SELECT DISTINCT substr(day, 1, 4) y FROM days ORDER BY 1 DESC")?,
         [],
@@ -396,11 +394,9 @@ pub async fn calendar(
     uri: Uri,
     Query(params): Query<HashMap<String, String>>,
     headers: HeaderMap,
-) -> Html<String> {
-    match build_calendar(&params, &headers, &uri) {
-        Ok((template, context)) => Html(render(&state.env, template, context)),
-        Err(error) => Html(format!("database error: {error}")),
-    }
+) -> Result<Html<String>, DbError> {
+    let (template, context) = build_calendar(&params, &headers, &uri)?;
+    Ok(Html(render(&state.env, template, context)))
 }
 
 #[derive(Serialize)]
@@ -470,7 +466,7 @@ fn build_calendar(
     let next_month = (first + Duration::days(32)).with_day(1).unwrap();
     let prev_month = (first - Duration::days(1)).with_day(1).unwrap();
 
-    let con = db::open(&config::db_path())?;
+    let con = db::open()?;
     let rows = rows(
         con.prepare(
             "SELECT bd.day, bd.book_id, b.title, b.author, bd.seconds, bd.pages \
