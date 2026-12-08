@@ -1,0 +1,24 @@
+name: plugin test
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "athenaeum.koplugin/**"
+      - "tests/plugin/**"
+      - ".github/workflows/plugin-test.yml"
+  pull_request:
+    paths:
+      - "athenaeum.koplugin/**"
+      - "tests/plugin/**"
+      - ".github/workflows/plugin-test.yml"
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install LuaJIT
+        run: sudo apt-get update && sudo apt-get install -y luajit
+      - run: tests/plugin/run.sh
