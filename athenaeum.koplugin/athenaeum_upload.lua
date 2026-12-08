@@ -188,8 +188,15 @@ local function bulk_sync_all_books(server_url, progress_callback)
     for i = chunk_start, chunk_end do
       local book_info = books_with_annotations[i]
       books[#books + 1] = book_info.book_metadata
-      annotations_by_book[book_info.md5] =
+      -- The map is keyed by md5: two copies of the same book (same
+      -- content, different files) must not overwrite each other
+      local merged = annotations_by_book[book_info.md5] or {}
+      local cleaned =
         AthenaeumAnnotationReader.cleanAnnotations(book_info.annotations, book_info.total_pages)
+      for _, annotation in ipairs(cleaned) do
+        merged[#merged + 1] = annotation
+      end
+      annotations_by_book[book_info.md5] = merged
     end
 
     if progress_callback then
