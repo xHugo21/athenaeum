@@ -103,6 +103,9 @@ local function send_statistics_data(server_url, silent)
 
   if ok then
     settings:setLastSync(os.time())
+    if annotation_count > 0 then
+      return AthenaeumAnnotationReader.getCurrentDocument()
+    end
   end
 
   if not silent then
@@ -139,7 +142,9 @@ end
 -- low without holding every book's annotations in memory at once
 local CHUNK_SIZE = 25
 
-local function bulk_sync_all_books(server_url, progress_callback)
+-- synced_document: file path of the open book, whose annotations already
+-- travelled in the statistics request of this same sync
+local function bulk_sync_all_books(server_url, synced_document, progress_callback)
   logger.info("[Athenaeum] Starting bulk sync of all books")
 
   local settings = AthenaeumSettings:new()
@@ -149,9 +154,27 @@ local function bulk_sync_all_books(server_url, progress_callback)
   local books_with_annotations, sidecar_mtimes, parsed_without_annotations =
     AthenaeumAnnotationReader.getAllBooksWithAnnotations(cache)
 
+  -- Book file paths whose annotations were accepted by the server
+  local sent = {}
+
+  -- The open book cannot be skipped by the mtime cache, our own flush
+  -- rewrites its sidecar on every sync: drop it here instead, its
+  -- annotations were just sent by the statistics request
+  if synced_document then
+    local pending = {}
+    for _, info in ipairs(books_with_annotations) do
+      if info.file_path == synced_document then
+        sent[info.file_path] = info.mtime
+      else
+        pending[#pending + 1] = info
+      end
+    end
+    books_with_annotations = pending
+  end
+
   if #books_with_annotations == 0 then
     logger.info("[Athenaeum] No new annotations found")
-    update_sidecar_cache(settings, cache, sidecar_mtimes, parsed_without_annotations, {})
+    update_sidecar_cache(settings, cache, sidecar_mtimes, parsed_without_annotations, sent)
     if progress_callback then
       progress_callback({
         phase = "complete",
@@ -172,8 +195,6 @@ local function bulk_sync_all_books(server_url, progress_callback)
   local url = server_url .. API_UPLOAD_LOCATION
   local success_count = 0
   local failed_count = 0
-  -- Book file paths whose annotations were accepted by the server
-  local sent = {}
 
   logger.info("[Athenaeum] Found", total_books, "books to sync")
 
@@ -278,10 +299,10 @@ function AthenaeumUpload.syncAllBooks(server_url, progress_callback)
 
   -- First, sync all statistics data from the database
   -- This includes all reading progress (page_stat_data) and book metadata
-  send_statistics_data(server_url, true) -- silent
+  local synced_document = send_statistics_data(server_url, true) -- silent
 
-  -- Then, sync all annotations for all books
-  bulk_sync_all_books(server_url, progress_callback)
+  -- Then, sync the annotations of the remaining books
+  bulk_sync_all_books(server_url, synced_document, progress_callback)
 end
 
 return AthenaeumUpload
