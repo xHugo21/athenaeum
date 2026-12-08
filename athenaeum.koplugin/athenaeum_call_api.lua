@@ -35,7 +35,9 @@ return function(method, url, headers, body, filepath, quiet)
 
   logger.dbg("[Athenaeum] callApi:", request.method, request.url)
 
-  local code, resp_headers, status = socket.skip(1, http.request(request))
+  -- socket.http cannot speak TLS: https endpoints need luasec
+  local requester = url:match("^https:") and require("ssl.https") or http
+  local code, resp_headers, status = socket.skip(1, requester.request(request))
   socketutil:reset_timeout()
 
   -- Raise error if network is unavailable
