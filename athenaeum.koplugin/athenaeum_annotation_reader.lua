@@ -1,4 +1,5 @@
 local DocSettings = require("docsettings")
+local lfs = require("libs/libkoreader-lfs")
 local logger = require("logger")
 
 local AthenaeumAnnotationReader = {}
@@ -275,8 +276,13 @@ function AthenaeumAnnotationReader.getMd5ForPath(file_path)
   return md5
 end
 
--- Get all books with annotations from reading history
-function AthenaeumAnnotationReader.getAllBooksWithAnnotations()
+-- Get all books with annotations from reading history.
+-- synced_sidecars maps book file path -> sidecar mtime at the last
+-- successful sync; books whose sidecar is unchanged are skipped with a
+-- stat, without opening or parsing the file.
+-- Returns: books with annotations, mtimes of every sidecar found in the
+-- history, and the sidecars parsed this run that hold no annotations.
+function AthenaeumAnnotationReader.getAllBooksWithAnnotations(synced_sidecars)
   local ReadHistory = require("readhistory")
 
   logger.info("[Athenaeum] Starting bulk annotation collection from reading history")
@@ -292,12 +298,14 @@ function AthenaeumAnnotationReader.getAllBooksWithAnnotations()
 
   if not ReadHistory.hist or #ReadHistory.hist == 0 then
     logger.info("[Athenaeum] No books found in reading history")
-    return {}
+    return {}, {}, {}
   end
 
   logger.info("[Athenaeum] Found", #ReadHistory.hist, "books in reading history")
 
   local books_with_annotations = {}
+  local sidecar_mtimes = {}
+  local parsed_without_annotations = {}
   local processed_count = 0
   local skipped_count = 0
   local error_count = 0
@@ -313,7 +321,21 @@ function AthenaeumAnnotationReader.getAllBooksWithAnnotations()
       goto continue
     end
 
-    -- Get all book data in one sidecar read
+    -- Stat the sidecar before parsing anything: a book whose sidecar
+    -- did not change since the last successful sync has nothing new
+    local sidecar = DocSettings:findSidecarFile(file_path)
+    local mtime = sidecar and lfs.attributes(sidecar, "modification") or nil
+    if not mtime then
+      skipped_count = skipped_count + 1
+      goto continue
+    end
+    sidecar_mtimes[file_path] = mtime
+    if synced_sidecars and synced_sidecars[file_path] == mtime then
+      skipped_count = skipped_count + 1
+      goto continue
+    end
+
+    -- Sidecar changed (or is new): read all book data in one open
     local success, md5, annotations, total_pages, book_metadata =
       pcall(AthenaeumAnnotationReader.getBookDataFromSidecar, file_path)
 
@@ -323,15 +345,21 @@ function AthenaeumAnnotationReader.getAllBooksWithAnnotations()
       goto continue
     end
 
-    -- Skip books without annotations or MD5
+    -- Books without annotations or MD5 have nothing to send, but their
+    -- sidecar was still parsed, so report them to keep the sync cache
+    -- from re-reading them next time
     if not md5 or not annotations then
-      skipped_count = skipped_count + 1
+      parsed_without_annotations[#parsed_without_annotations + 1] = {
+        file_path = file_path,
+        mtime = mtime,
+      }
       goto continue
     end
 
     table.insert(books_with_annotations, {
       md5 = md5,
       file_path = file_path,
+      mtime = mtime,
       annotations = annotations,
       total_pages = total_pages,
       annotation_count = #annotations,
@@ -352,7 +380,7 @@ function AthenaeumAnnotationReader.getAllBooksWithAnnotations()
     )
   )
 
-  return books_with_annotations
+  return books_with_annotations, sidecar_mtimes, parsed_without_annotations
 end
 
 return AthenaeumAnnotationReader

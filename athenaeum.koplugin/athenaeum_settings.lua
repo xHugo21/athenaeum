@@ -205,6 +205,23 @@ function AthenaeumSettings:setLastSync(t)
   return self:update({ last_sync = t })
 end
 
+-- Sidecar sync cache: book file path -> sidecar mtime at the last
+-- successful sync. Keyed by plugin version so a plugin update starts
+-- from a clean cache.
+function AthenaeumSettings:getSidecarCache(version)
+  if self.data.sidecar_cache_version ~= version then
+    return {}
+  end
+  return self.data.sidecar_sync_times or {}
+end
+
+function AthenaeumSettings:setSidecarCache(version, mtimes)
+  return self:update({
+    sidecar_cache_version = version,
+    sidecar_sync_times = mtimes,
+  })
+end
+
 function AthenaeumSettings:editServerSettings()
   self.settings_dialog = MultiInputDialog:new({
     title = _("Athenaeum settings"),
