@@ -158,7 +158,11 @@ local function bulk_sync_all_books(server_url, progress_callback)
         total = 0,
         success = 0,
         failed = 0,
-        message = "No books with annotations found",
+        -- An empty cache means nothing was synced yet: no annotations
+        -- exist, otherwise they are all already up to date
+        message = next(cache) == nil
+            and "No books with annotations found in reading history"
+          or "Nothing new since the last sync",
       })
     end
     return

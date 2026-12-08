@@ -182,7 +182,7 @@ function athenaeum:performFullSync()
           UIManager:close(progress_info)
           if progress.total == 0 then
             UIManager:show(InfoMessage:new({
-              text = _("No books with annotations found in reading history."),
+              text = progress.message and _(progress.message) or _("Nothing new to sync."),
               timeout = 3,
             }))
           else
