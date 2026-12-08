@@ -276,11 +276,9 @@ function athenaeum:performSyncOnSuspend()
   end)
 
   if not success then
-    local message = "Error during auto sync: " .. tostring(error_msg)
-    logger.err("[Athenaeum] " .. message)
-    UIManager:show(InfoMessage:new({
-      text = _(message),
-    }))
+    -- Suspend sync is silent: a dialog here would linger on screen
+    -- until the user wakes the device
+    logger.err("[Athenaeum] Error during auto sync: " .. tostring(error_msg))
   else
     logger.info("[Athenaeum] Suspend sync completed successfully")
   end

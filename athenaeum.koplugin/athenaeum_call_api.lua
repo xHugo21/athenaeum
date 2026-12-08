@@ -8,11 +8,13 @@ local JSON = require("json")
 local InfoMessage = require("ui/widget/infomessage")
 local _ = require("gettext")
 
-local function response_not_valid(content)
+local function response_not_valid(content, quiet)
   logger.err("[Athenaeum] callApi: response was not valid JSON", content)
-  UIManager:show(InfoMessage:new({
-    text = _("Server response is not valid."),
-  }))
+  if not quiet then
+    UIManager:show(InfoMessage:new({
+      text = _("Server response is not valid."),
+    }))
+  end
 end
 
 return function(method, url, headers, body, filepath, quiet)
@@ -51,7 +53,7 @@ return function(method, url, headers, body, filepath, quiet)
     local content = table.concat(sink)
 
     if content == nil or content == "" or string.sub(content, 1, 1) ~= "{" then
-      response_not_valid(content)
+      response_not_valid(content, quiet)
       return false, "empty_response"
     end
 
@@ -60,7 +62,7 @@ return function(method, url, headers, body, filepath, quiet)
     if ok and result then
       return true, result
     else
-      response_not_valid(content)
+      response_not_valid(content, quiet)
       return false, "invalid_response"
     end
   else

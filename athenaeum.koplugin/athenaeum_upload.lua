@@ -99,7 +99,7 @@ local function send_statistics_data(server_url, silent)
     version = const.VERSION,
   })
 
-  local ok, response = callApi("POST", url, get_headers(body, settings), body)
+  local ok, response = callApi("POST", url, get_headers(body, settings), body, nil, silent)
 
   if ok then
     settings:setLastSync(os.time())
