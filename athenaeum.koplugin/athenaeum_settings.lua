@@ -198,18 +198,32 @@ function AthenaeumSettings:setSuspendConnectTimeout(sec)
 end
 
 function AthenaeumSettings:getLastSync()
+  if self:serverChanged() then
+    return DEFAULTS.last_sync
+  end
   return self.data.last_sync or DEFAULTS.last_sync
 end
 
 function AthenaeumSettings:setLastSync(t)
-  return self:update({ last_sync = t })
+  return self:update({ last_sync = t, synced_server_url = self:getServerURL() })
+end
+
+-- The watermark and the sidecar cache describe what a specific server
+-- already has: pointing the plugin at another server (or restoring it
+-- from a backup) needs everything again
+function AthenaeumSettings:serverChanged()
+  return self.data.synced_server_url ~= self:getServerURL()
+end
+
+function AthenaeumSettings:resetSyncState()
+  return self:update({ last_sync = 0, sidecar_sync_times = {} })
 end
 
 -- Sidecar sync cache: book file path -> sidecar mtime at the last
 -- successful sync. Keyed by plugin version so a plugin update starts
 -- from a clean cache.
 function AthenaeumSettings:getSidecarCache(version)
-  if self.data.sidecar_cache_version ~= version then
+  if self:serverChanged() or self.data.sidecar_cache_version ~= version then
     return {}
   end
   return self.data.sidecar_sync_times or {}
@@ -219,6 +233,7 @@ function AthenaeumSettings:setSidecarCache(version, mtimes)
   return self:update({
     sidecar_cache_version = version,
     sidecar_sync_times = mtimes,
+    synced_server_url = self:getServerURL(),
   })
 end
 
