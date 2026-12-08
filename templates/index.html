@@ -1018,6 +1018,11 @@
   if (localStorage.getItem('athenaeum-shelf') === '1') setView(true);
   radial();
   syncUrl();
+  if ({{ morph_book | tojson }} !== null) {
+    const savedScroll = Number(sessionStorage.getItem('athenaeum-scroll') || 0);
+    sessionStorage.removeItem('athenaeum-scroll');
+    if (savedScroll) scrollTo(0, savedScroll);
+  }
 </script>
 {% endif %}
 {% endblock %}

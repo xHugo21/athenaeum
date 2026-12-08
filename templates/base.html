@@ -420,8 +420,10 @@
     const plain = !(e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey);
     document.querySelector('.book-cell.is-morph')?.classList.remove('is-morph');
     if (morphCover) morphCover.style.viewTransitionName = '';
-    morphCover = plain ? e.target.closest('a[href^="/books/"]')?.querySelector('.cover') : null;
+    const link = plain ? e.target.closest('a[href^="/books/"]') : null;
+    morphCover = link?.querySelector('.cover') || null;
     if (morphCover) morphCover.style.viewTransitionName = 'book-cover';
+    if (link && document.getElementById('grid-view')) sessionStorage.setItem('athenaeum-scroll', String(Math.round(scrollY)));
   });
 </script>
 {% block scripts %}{% endblock %}
