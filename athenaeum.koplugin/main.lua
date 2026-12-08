@@ -1,4 +1,5 @@
 local _ = require("gettext")
+local ConfirmBox = require("ui/widget/confirmbox")
 local Dispatcher = require("dispatcher") -- luacheck:ignore
 local InfoMessage = require("ui/widget/infomessage")
 local logger = require("logger")
@@ -36,7 +37,29 @@ function athenaeum:addToMainMenu(menu_items)
         separator = true, -- separator line
       },
 
-      -- 2) Sync on suspend
+      -- 2) Force a full re-sync: forget the delta watermark and the
+      -- sidecar cache, then send everything again. Needed after
+      -- restoring the server from a backup.
+      {
+        text = _("Force full sync"),
+        enabled_func = function()
+          local url = self.athenaeum_settings:getServerURL()
+          return url ~= nil and url ~= ""
+        end,
+        callback = function()
+          UIManager:show(ConfirmBox:new({
+            text = _("Re-send all reading data and annotations?"
+              .. "\n\nUse it after restoring the server from a backup."),
+            ok_text = _("Sync"),
+            ok_callback = function()
+              self.athenaeum_settings:resetSyncState()
+              self:performFullSync()
+            end,
+          }))
+        end,
+      },
+
+      -- 3) Sync on suspend
       {
         text = _("Sync on suspend"),
         checked_func = function()
@@ -47,7 +70,7 @@ function athenaeum:addToMainMenu(menu_items)
         end,
       },
 
-      -- 3) Aggressive sync on suspend (auto Wi-Fi)
+      -- 4) Aggressive sync on suspend (auto Wi-Fi)
       {
         text = _("Aggressive sync on suspend (auto Wi-Fi)"),
         checked_func = function()
@@ -61,7 +84,7 @@ function athenaeum:addToMainMenu(menu_items)
         end,
       },
 
-      -- 4) Set suspend connect timeout
+      -- 5) Set suspend connect timeout
       {
         text = _("Set suspend connect timeout…"),
         keep_menu_open = true,
@@ -73,7 +96,7 @@ function athenaeum:addToMainMenu(menu_items)
         end,
       },
 
-      -- 5) Set server URL and API key
+      -- 6) Set server URL and API key
       {
         text = _("Set server URL and API key"),
         keep_menu_open = true,
@@ -83,7 +106,7 @@ function athenaeum:addToMainMenu(menu_items)
         end,
       },
 
-      -- 6) Check for plugin updates
+      -- 7) Check for plugin updates
       {
         text = _("Check for updates"),
         keep_menu_open = true,
@@ -92,7 +115,7 @@ function athenaeum:addToMainMenu(menu_items)
         end,
       },
 
-      -- 7) About Athenaeum
+      -- 8) About Athenaeum
       {
         text = _("About Athenaeum"),
         keep_menu_open = true,
