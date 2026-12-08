@@ -9,6 +9,7 @@ local WidgetContainer = require("ui/widget/container/widgetcontainer")
 local AthenaeumSettings = require("athenaeum_settings")
 local AthenaeumDbReader = require("athenaeum_db_reader")
 local JSON = require("json")
+local socket = require("socket")
 
 local athenaeum = WidgetContainer:extend({
   name = "athenaeum",
@@ -59,7 +60,7 @@ function athenaeum:addToMainMenu(menu_items)
         end,
       },
 
-      -- 3) Sync on suspend
+      -- 3) Sync on suspend: brings Wi-Fi up when the device sleeps
       {
         text = _("Sync on suspend"),
         checked_func = function()
@@ -70,21 +71,7 @@ function athenaeum:addToMainMenu(menu_items)
         end,
       },
 
-      -- 4) Aggressive sync on suspend (auto Wi-Fi)
-      {
-        text = _("Aggressive sync on suspend (auto Wi-Fi)"),
-        checked_func = function()
-          return self.athenaeum_settings:getAggressiveSuspendEnabled()
-        end,
-        enabled_func = function()
-          return self.athenaeum_settings:getSyncOnSuspendEnabled()
-        end,
-        callback = function()
-          self.athenaeum_settings:toggleAggressiveSuspend()
-        end,
-      },
-
-      -- 5) Set suspend connect timeout
+      -- 4) Set suspend connect timeout
       {
         text = _("Set suspend connect timeout…"),
         keep_menu_open = true,
@@ -96,7 +83,7 @@ function athenaeum:addToMainMenu(menu_items)
         end,
       },
 
-      -- 6) Set server URL and API key
+      -- 5) Set server URL and API key
       {
         text = _("Set server URL and API key"),
         keep_menu_open = true,
@@ -106,7 +93,7 @@ function athenaeum:addToMainMenu(menu_items)
         end,
       },
 
-      -- 7) Check for plugin updates
+      -- 6) Check for plugin updates
       {
         text = _("Check for updates"),
         keep_menu_open = true,
@@ -115,7 +102,7 @@ function athenaeum:addToMainMenu(menu_items)
         end,
       },
 
-      -- 8) About Athenaeum
+      -- 7) About Athenaeum
       {
         text = _("About Athenaeum"),
         keep_menu_open = true,
@@ -208,172 +195,76 @@ function athenaeum:performFullSync()
   end)
 end
 
--- Sync when device suspends
+-- Sync when the device goes to sleep. KOReader turns Wi-Fi off right
+-- before this event, so the radio comes back up for the sync and its
+-- original state is restored afterwards.
 function athenaeum:onSuspend()
+  self:performSuspendSync("suspending")
+end
+
+function athenaeum:onPowerOff()
+  self:performSuspendSync("powering off")
+end
+
+function athenaeum:onReboot()
+  self:performSuspendSync("rebooting")
+end
+
+function athenaeum:performSuspendSync(reason)
   if not self.athenaeum_settings:getSyncOnSuspendEnabled() then
     logger.dbg("[Athenaeum] Sync on suspend is disabled, skipping")
     return
   end
 
-  logger.info("[Athenaeum] Device suspending - syncing data")
-
-  -- This is the main pathway for suspend sync: if the user enabled aggressive mode,
-  -- then do that (enable WiFi then sync then restore original WiFi state), otherwise
-  -- do normal sync (assume WiFi is already on and sync).
-  if self.athenaeum_settings:getAggressiveSuspendEnabled() then
-    self:performAggressiveSyncOnSuspend()
-  else
-    self:performSyncOnSuspend()
-  end
-end
-
-function athenaeum:onPowerOff()
-  if not self.athenaeum_settings:getSyncOnSuspendEnabled() then
-    return
-  end
-
-  logger.info("[Athenaeum] Device powering off - syncing data")
-
-  if self.athenaeum_settings:getAggressiveSuspendEnabled() then
-    self:performAggressiveSyncOnSuspend()
-  else
-    self:performSyncOnSuspend()
-  end
-end
-
-function athenaeum:onReboot()
-  if not self.athenaeum_settings:getSyncOnSuspendEnabled() then
-    return
-  end
-
-  logger.info("[Athenaeum] Device rebooting - syncing data")
-
-  if self.athenaeum_settings:getAggressiveSuspendEnabled() then
-    self:performAggressiveSyncOnSuspend()
-  else
-    self:performSyncOnSuspend()
-  end
-end
-
--- Perform the actual sync with error handling
-function athenaeum:performSyncOnSuspend()
-  -- Check if we have a server URL configured
   local server_url = self.athenaeum_settings:getServerURL()
   if not server_url or server_url == "" then
-    logger.info("[Athenaeum] No server URL configured, skipping sync on suspend")
+    logger.info("[Athenaeum] No server URL configured, skipping sync")
     return
   end
 
-  -- Check WiFi connectivity before attempting sync
-  if not self:isWiFiConnected() then
-    logger.info("[Athenaeum] WiFi not connected, skipping sync on suspend")
-    return
-  end
+  logger.info("[Athenaeum] Device " .. reason .. " - syncing data")
 
-  -- Perform sync in a protected call to avoid crashing on suspend
+  local NetworkMgr = require("ui/network/manager")
+  local was_wifi_on = NetworkMgr:isWifiOn()
+
+  -- Protected call: a crash here would take the device down with it
   local success, error_msg = pcall(function()
-    AthenaeumUpload.syncCurrentBook(server_url, true) -- true = silent mode
-  end)
-
-  if not success then
-    -- Suspend sync is silent: a dialog here would linger on screen
-    -- until the user wakes the device
-    logger.err("[Athenaeum] Error during auto sync: " .. tostring(error_msg))
-  else
-    logger.info("[Athenaeum] Suspend sync completed successfully")
-  end
-end
-
--- Perform aggressive sync: turn on WiFi if needed, sync, restore WiFi state
-function athenaeum:performAggressiveSyncOnSuspend()
-  -- Check if we have a server URL configured
-  local server_url = self.athenaeum_settings:getServerURL()
-  if not server_url or server_url == "" then
-    logger.info("[Athenaeum] No server URL configured, skipping aggressive sync on suspend")
-    return
-  end
-
-  local success, error_msg = pcall(function()
-    local NetworkMgr = require("ui/network/manager")
-    local was_wifi_on = NetworkMgr:isWifiOn()
-
-    logger.info(
-      "[Athenaeum] Starting aggressive sync (WiFi was " .. (was_wifi_on and "on" or "off") .. ")"
-    )
-
-    -- Turn on WiFi if it's not already on
-    if not was_wifi_on then
-      logger.info("[Athenaeum] Turning on WiFi for sync")
+    if not NetworkMgr:isConnected() then
+      logger.info("[Athenaeum] Bringing Wi-Fi up for the sync")
       NetworkMgr:turnOnWifi()
-
-      -- Wait for WiFi to connect with timeout
-      local timeout = self.athenaeum_settings:getSuspendConnectTimeout()
-      local start_time = os.time()
-      local connected = false
-
-      while os.time() - start_time < timeout do
-        if NetworkMgr:isConnected() then
-          connected = true
-          logger.info("[Athenaeum] WiFi connected after " .. (os.time() - start_time) .. " seconds")
-          break
-        end
-        -- Small delay to avoid busy waiting
-        os.execute("sleep 0.5")
-      end
-
-      if not connected then
-        logger.warn("[Athenaeum] WiFi connection timeout after " .. timeout .. " seconds")
-        -- Try to sync anyway, might still work
+      if not self:waitForConnection() then
+        logger.warn("[Athenaeum] No connection, skipping sync")
+        return
       end
     end
-
-    -- Perform the actual sync
-    logger.info("[Athenaeum] Performing sync")
     AthenaeumUpload.syncCurrentBook(server_url, true) -- true = silent mode
-
-    -- Turn off WiFi if we turned it on
-    if not was_wifi_on then
-      logger.info("[Athenaeum] Turning off WiFi after sync")
-      NetworkMgr:turnOffWifi()
-    end
-
-    logger.info("[Athenaeum] Aggressive sync completed successfully")
   end)
 
-  if not success then
-    local message = "Error during aggressive auto sync: " .. tostring(error_msg)
-    logger.err("[Athenaeum] " .. message)
+  if not was_wifi_on and NetworkMgr:isWifiOn() then
+    logger.info("[Athenaeum] Turning Wi-Fi back off")
+    NetworkMgr:turnOffWifi()
+  end
 
-    -- Try to restore WiFi state in case of error
-    pcall(function()
-      local NetworkMgr = require("ui/network/manager")
-      if NetworkMgr:isWifiOn() then
-        logger.info("[Athenaeum] Cleaning up: turning off WiFi after error")
-        NetworkMgr:turnOffWifi()
-      end
-    end)
+  if not success then
+    -- Silent by design: a dialog here would linger until the device wakes
+    logger.err("[Athenaeum] Error during auto sync: " .. tostring(error_msg))
   end
 end
 
--- Check if WiFi is connected
-function athenaeum:isWiFiConnected()
-  local success, result = pcall(function()
-    local NetworkMgr = require("ui/network/manager")
-
-    -- NetworkMgr handles all the platform-specific logic for us
-    -- isWifiOn() returns true on devices without WiFi toggle (like some tablets)
-    -- isConnected() checks actual network connectivity
-    return NetworkMgr:isWifiOn() and NetworkMgr:isConnected()
-  end)
-
-  if not success then
-    logger.err("[Athenaeum] Error checking WiFi status:", result)
-    -- If we can't check WiFi status, assume it's available
-    return true
+-- Blocking wait: the suspend handler runs before the device sleeps and the
+-- event loop is blocked, so a NetworkMgr callback would never fire in time
+function athenaeum:waitForConnection()
+  local NetworkMgr = require("ui/network/manager")
+  local timeout = self.athenaeum_settings:getSuspendConnectTimeout()
+  local started = socket.gettime()
+  while socket.gettime() - started < timeout do
+    if NetworkMgr:isConnected() then
+      logger.info(string.format("[Athenaeum] Connected after %.1fs", socket.gettime() - started))
+      return true
+    end
+    socket.sleep(0.25)
   end
-
-  logger.dbg("[Athenaeum] WiFi status - On:", result and "true" or "false")
-  return result
+  return NetworkMgr:isConnected()
 end
 
 function athenaeum:initMenuOrder()

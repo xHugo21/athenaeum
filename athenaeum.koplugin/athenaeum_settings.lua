@@ -19,8 +19,7 @@ local DEFAULTS = {
   server_url = "",
   api_key = "",
   sync_on_suspend = true,
-  aggressive_suspend_sync = false,
-  suspend_connect_timeout_s = 10, -- clamped to [3, 60]
+  suspend_connect_timeout_s = 5, -- clamped to [3, 60]
   last_sync = 0, -- os.time() of the last successful upload, drives delta syncs
 }
 
@@ -135,40 +134,6 @@ function AthenaeumSettings:toggleSyncOnSuspend()
   else
     UIManager:show(InfoMessage:new({ text = _("Error toggling sync setting"), timeout = 3 }))
     logger.err("[Athenaeum] Failed to toggle sync_on_suspend")
-  end
-
-  return success
-end
-
-function AthenaeumSettings:getAggressiveSuspendEnabled()
-  local value = self.data.aggressive_suspend_sync
-  if value == nil then
-    logger.dbg(
-      "[Athenaeum] aggressive_suspend_sync not set, using default:",
-      DEFAULTS.aggressive_suspend_sync
-    )
-    return DEFAULTS.aggressive_suspend_sync
-  end
-  return value
-end
-function AthenaeumSettings:setAggressiveSuspendEnabled(enabled)
-  return self:update({ aggressive_suspend_sync = (enabled == true) })
-end
-function AthenaeumSettings:toggleAggressiveSuspend()
-  local current = self:getAggressiveSuspendEnabled()
-  local new_value = not current
-  local success = self:setAggressiveSuspendEnabled(new_value)
-
-  if success then
-    local message = new_value and _("Aggressive suspend sync enabled")
-      or _("Aggressive suspend sync disabled")
-    UIManager:show(InfoMessage:new({ text = message, timeout = 2 }))
-    logger.info("[Athenaeum] Aggressive suspend sync toggled from", current, "to", new_value)
-  else
-    UIManager:show(
-      InfoMessage:new({ text = _("Error toggling aggressive sync setting"), timeout = 3 })
-    )
-    logger.err("[Athenaeum] Failed to toggle aggressive_suspend_sync")
   end
 
   return success
@@ -314,7 +279,7 @@ function AthenaeumSettings:editTimeoutDialog()
       {
         text = current,
         description = _("Timeout (3..60):"),
-        hint = _("10"),
+        hint = _("5"),
         input_type = "number",
       },
     },
