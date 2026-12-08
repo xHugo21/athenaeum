@@ -11,6 +11,10 @@ local AthenaeumDbReader = require("athenaeum_db_reader")
 local JSON = require("json")
 local socket = require("socket")
 
+-- Worst case wait for the Wi-Fi association when the device sleeps. The
+-- polling loop exits as soon as the network is up: this is only the bail-out.
+local SUSPEND_CONNECT_TIMEOUT_S = 10
+
 local athenaeum = WidgetContainer:extend({
   name = "athenaeum",
   is_doc_only = false,
@@ -71,25 +75,22 @@ function athenaeum:addToMainMenu(menu_items)
         end,
       },
 
-      -- 4) Set suspend connect timeout
+      -- 4) Set server URL
       {
-        text = _("Set suspend connect timeout…"),
+        text = _("Set server URL"),
         keep_menu_open = true,
-        enabled_func = function()
-          return self.athenaeum_settings:getSyncOnSuspendEnabled()
-        end,
         callback = function()
-          self.athenaeum_settings:editTimeoutDialog()
+          self.athenaeum_settings:editServerURL()
         end,
       },
 
-      -- 5) Set server URL and API key
+      -- 5) Set API key
       {
-        text = _("Set server URL and API key"),
+        text = _("Set API key"),
         keep_menu_open = true,
         separator = true, -- separator line *after* this item (before "About")
         callback = function()
-          self.athenaeum_settings:editServerSettings()
+          self.athenaeum_settings:editAPIKey()
         end,
       },
 
@@ -255,7 +256,7 @@ end
 -- event loop is blocked, so a NetworkMgr callback would never fire in time
 function athenaeum:waitForConnection()
   local NetworkMgr = require("ui/network/manager")
-  local timeout = self.athenaeum_settings:getSuspendConnectTimeout()
+  local timeout = SUSPEND_CONNECT_TIMEOUT_S
   local started = socket.gettime()
   while socket.gettime() - started < timeout do
     if NetworkMgr:isConnected() then

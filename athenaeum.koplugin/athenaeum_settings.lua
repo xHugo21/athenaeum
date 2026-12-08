@@ -1,12 +1,10 @@
 local _ = require("gettext")
-local BD = require("ui/bidi")
 local DataStorage = require("datastorage")
 local InfoMessage = require("ui/widget/infomessage")
+local InputDialog = require("ui/widget/inputdialog")
 local logger = require("logger")
 local LuaSettings = require("luasettings")
-local MultiInputDialog = require("ui/widget/multiinputdialog")
 local UIManager = require("ui/uimanager")
-local Menu = require("ui/widget/menu")
 
 local AthenaeumSettings = {
   settings = nil, -- LuaSettings handle
@@ -19,24 +17,12 @@ local DEFAULTS = {
   server_url = "",
   api_key = "",
   sync_on_suspend = true,
-  suspend_connect_timeout_s = 5, -- clamped to [3, 60]
   last_sync = 0, -- os.time() of the last successful upload, drives delta syncs
 }
 
 local function open_settings_handle()
   local path = DataStorage:getSettingsDir() .. "/" .. SETTING_KEY .. ".lua"
   return LuaSettings:open(path)
-end
-
--- small helper function to clamp numeric values, e.g. timeout
-local function clamp(v, lo, hi)
-  if v < lo then
-    return lo
-  end
-  if v > hi then
-    return hi
-  end
-  return v
 end
 
 function AthenaeumSettings:new()
@@ -139,29 +125,6 @@ function AthenaeumSettings:toggleSyncOnSuspend()
   return success
 end
 
-function AthenaeumSettings:getSuspendConnectTimeout()
-  local t = tonumber(self.data.suspend_connect_timeout_s)
-  -- if it's an actual number, not nan
-  if not (t and t == t) then
-    logger.dbg(
-      "[Athenaeum] suspend_connect_timeout_s not valid, using default:",
-      DEFAULTS.suspend_connect_timeout_s
-    )
-    return DEFAULTS.suspend_connect_timeout_s
-  end
-  return clamp(t, 3, 60)
-end
-function AthenaeumSettings:setSuspendConnectTimeout(sec)
-  local t = tonumber(sec)
-  -- if it's an actual number, not nan
-  if not (t and t == t) then
-    logger.warn("[Athenaeum] Invalid timeout value, using default:", sec)
-    t = DEFAULTS.suspend_connect_timeout_s
-  end
-  t = clamp(t, 3, 60)
-  return self:update({ suspend_connect_timeout_s = t })
-end
-
 function AthenaeumSettings:getLastSync()
   if self:serverChanged() then
     return DEFAULTS.last_sync
@@ -202,110 +165,83 @@ function AthenaeumSettings:setSidecarCache(version, mtimes)
   })
 end
 
-function AthenaeumSettings:editServerSettings()
-  self.settings_dialog = MultiInputDialog:new({
-    title = _("Athenaeum settings"),
-    fields = {
-      {
-        text = self.data.server_url,
-        description = _("Server URL:"),
-        hint = _("http://example.com:port"),
-      },
-      {
-        text = self.data.api_key,
-        description = _("API key:"),
-        hint = _("blank if the server has none"),
-      },
-    },
+function AthenaeumSettings:editServerURL()
+  local dialog
+  dialog = InputDialog:new({
+    title = _("Athenaeum server URL"),
+    input = self:getServerURL(),
+    input_hint = _("http://example.com:port"),
     buttons = {
       {
         {
           text = _("Cancel"),
           id = "close",
           callback = function()
-            UIManager:close(self.settings_dialog)
+            UIManager:close(dialog)
+          end,
+        },
+        {
+          text = _("Apply"),
+          callback = function()
+            local url = dialog:getInputText()
+
+            if not url:match("^https?://") then
+              UIManager:show(InfoMessage:new({
+                text = _("The server URL must start with 'http://' or 'https://'."),
+              }))
+              return
+            end
+
+            self:setServerURL(url)
+            UIManager:close(dialog)
+            UIManager:show(InfoMessage:new({ text = _("Server URL saved."), timeout = 2 }))
+          end,
+        },
+      },
+    },
+  })
+
+  UIManager:show(dialog)
+  dialog:onShowKeyboard()
+end
+
+function AthenaeumSettings:editAPIKey()
+  local dialog
+  dialog = InputDialog:new({
+    title = _("Athenaeum API key"),
+    input = self:getAPIKey(),
+    input_hint = _("blank if the server has none"),
+    buttons = {
+      {
+        {
+          text = _("Cancel"),
+          id = "close",
+          callback = function()
+            UIManager:close(dialog)
           end,
         },
         {
           text = _("Info"),
           callback = function()
             UIManager:show(InfoMessage:new({
-              text = _("Enter the location of your Athenaeum server. The API key is the ATHENAEUM_PLUGIN_TOKEN set on the server, leave it blank if the server has none."),
+              text = _("The API key is the ATHENAEUM_PLUGIN_TOKEN set on the server. Leave it blank if the server has none."),
             }))
           end,
         },
         {
           text = _("Apply"),
           callback = function()
-            local myfields = self.settings_dialog:getFields()
-            local server_url = myfields[1]
-
-            if server_url == "" then
-                UIManager:show(InfoMessage:new({
-                    text = _("Please enter a server URL."),
-                }))
-                return
-            end
-
-            if not server_url:match("^https?://") then
-                UIManager:show(InfoMessage:new({
-                    text = _("The server URL must start with 'http://' or 'https://'.\n\n"),
-                }))
-                return
-            end
-
-            self:setServerURL(server_url)
-            self:setAPIKey(myfields[2])
-            UIManager:close(self.settings_dialog)
-            UIManager:show(InfoMessage:new({
-                text = _("Athenaeum settings saved."),
-                timeout = 2,
-            }))
+            self:setAPIKey(dialog:getInputText())
+            UIManager:close(dialog)
+            UIManager:show(InfoMessage:new({ text = _("API key saved."), timeout = 2 }))
           end,
         },
       },
     },
   })
 
-  UIManager:show(self.settings_dialog)
-  self.settings_dialog:onShowKeyboard()
-end
-
-function AthenaeumSettings:editTimeoutDialog()
-  local current = tostring(self:getSuspendConnectTimeout())
-  self.timeout_dialog = MultiInputDialog:new({
-    title = _("Suspend connect timeout (seconds)"),
-    fields = {
-      {
-        text = current,
-        description = _("Timeout (3..60):"),
-        hint = _("5"),
-        input_type = "number",
-      },
-    },
-    buttons = {
-      {
-        {
-          text = _("Cancel"),
-          id = "close",
-          callback = function()
-            UIManager:close(self.timeout_dialog)
-          end,
-        },
-        {
-          text = _("Apply"),
-          callback = function()
-            local fields = self.timeout_dialog:getFields()
-            self:setSuspendConnectTimeout(fields[1])
-            UIManager:close(self.timeout_dialog)
-            UIManager:show(InfoMessage:new({ text = _("Timeout saved."), timeout = 2 }))
-          end,
-        },
-      },
-    },
-  })
-  UIManager:show(self.timeout_dialog)
-  self.timeout_dialog:onShowKeyboard()
+  UIManager:show(dialog)
+  dialog:onShowKeyboard()
 end
 
 return AthenaeumSettings
