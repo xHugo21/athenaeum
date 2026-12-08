@@ -33,6 +33,17 @@ function athenaeum:addToMainMenu(menu_items)
     text = _("Athenaeum"),
     sorting_hint = "tools",
     sub_item_table = {
+      -- 0) When the data was last synced
+      {
+        text = _("Last sync"),
+        text_func = function()
+          local last = AthenaeumSettings:new():getLastSync()
+          return last == 0 and _("Last sync: never")
+            or _("Last sync: " .. os.date("%Y-%m-%d %H:%M", last))
+        end,
+        callback = function() end,
+      },
+
       -- 1) Synchronize data (all books)
       {
         text = _("Synchronize data"),
@@ -86,7 +97,7 @@ function athenaeum:addToMainMenu(menu_items)
 
       -- 5) Set API key
       {
-        text = _("Set API key"),
+        text = _("Set API key (Optional)"),
         keep_menu_open = true,
         separator = true, -- separator line *after* this item (before "About")
         callback = function()
