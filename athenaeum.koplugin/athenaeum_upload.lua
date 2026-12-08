@@ -144,7 +144,7 @@ local CHUNK_SIZE = 25
 
 -- synced_document: file path of the open book, whose annotations already
 -- travelled in the statistics request of this same sync
-local function bulk_sync_all_books(server_url, synced_document, progress_callback)
+local function bulk_sync_all_books(server_url, synced_document, progress_callback, silent)
   logger.info("[Athenaeum] Starting bulk sync of all books")
 
   local settings = AthenaeumSettings:new()
@@ -235,7 +235,7 @@ local function bulk_sync_all_books(server_url, synced_document, progress_callbac
       version = const.VERSION,
     })
 
-    local ok = callApi("POST", url, get_headers(body, settings), body)
+    local ok = callApi("POST", url, get_headers(body, settings), body, nil, silent)
 
     if ok then
       success_count = success_count + (chunk_end - chunk_start + 1)
@@ -273,7 +273,8 @@ local function bulk_sync_all_books(server_url, synced_document, progress_callbac
   end
 end
 
--- Sync current book only (stats + current book annotations)
+-- Sync the current book plus every book whose annotations changed
+-- since the last sync (the ones read and closed before suspending)
 function AthenaeumUpload.syncCurrentBook(server_url, silent)
   if silent == nil then
     silent = false
@@ -285,7 +286,8 @@ function AthenaeumUpload.syncCurrentBook(server_url, silent)
     return
   end
 
-  send_statistics_data(server_url, silent)
+  local synced_document = send_statistics_data(server_url, silent)
+  bulk_sync_all_books(server_url, synced_document, nil, silent)
 end
 
 -- Sync all books (stats + all book annotations)
