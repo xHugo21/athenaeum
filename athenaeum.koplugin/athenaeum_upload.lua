@@ -41,6 +41,9 @@ end
 local function send_statistics_data(server_url, silent)
   local url = server_url .. API_UPLOAD_LOCATION
 
+  AthenaeumDbReader.flushStatistics()
+  local books = AthenaeumDbReader.bookData()
+
   -- Get annotations from currently opened book
   local annotations = AthenaeumAnnotationReader.getAnnotationsByBook()
 
@@ -54,8 +57,8 @@ local function send_statistics_data(server_url, silent)
   end
 
   local body = {
-    stats = AthenaeumDbReader.progressData(),
-    books = AthenaeumDbReader.bookData(),
+    stats = AthenaeumDbReader.progressData(books),
+    books = books,
     annotations = annotations,
     vocab = AthenaeumVocabReader.vocabularyData(),
     version = const.VERSION,
