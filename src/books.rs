@@ -44,6 +44,7 @@ struct IndexCtx {
     session: bool,
     static_v: i64,
     request: crate::auth::RequestCtx,
+    morph_book: Option<i64>,
 }
 
 pub async fn index(
@@ -150,6 +151,7 @@ fn build_index(
         session: session_active(headers),
         static_v: config::static_v(),
         request: request_ctx(uri),
+        morph_book: params.get("from").and_then(|value| value.parse().ok()),
     })
 }
 

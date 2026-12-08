@@ -54,6 +54,7 @@
   .book { display: flex; flex-direction: column; gap: 10px; color: inherit; }
   .book:hover { text-decoration: none; }
   .book-cell { position: relative; min-width: 0; }
+  .book-cell.is-morph .cover { view-transition-name: book-cover; }
   .book-select {
     position: absolute; top: 6px; right: 6px; z-index: 2;
     display: none; align-items: center; justify-content: center;
@@ -436,7 +437,7 @@
       {% for b in books %}
       {% set pct = b['pct'] %}
       {% set state = b['status'] %}
-      <div class="book-cell" data-id="{{ b['id'] }}">
+      <div class="book-cell{% if b['id'] == morph_book %} is-morph{% endif %}" data-id="{{ b['id'] }}">
         <button class="book-select" type="button" aria-label="Select {{ b['title'] }}" aria-pressed="false">
           <svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>
         </button>
@@ -590,6 +591,7 @@
       if (value && value !== defaults[key]) url.searchParams.set(key, value);
       else url.searchParams.delete(key);
     }
+    url.searchParams.delete('from');
     history.replaceState(null, '', url);
   }
 

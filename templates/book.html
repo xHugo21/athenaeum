@@ -121,7 +121,7 @@
 {% set cover_url = "/covers/" ~ b['id'] ~ ".jpg?v=" ~ (cover_ts or 0) %}
 
 <div class="page-head">
-  <a class="back" href="/"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-arrow-left"/></svg>Library</a>
+  <a class="back" href="/?from={{ b['id'] }}"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-arrow-left"/></svg>Library</a>
 </div>
 <p class="sr-only" role="status" id="save-status"></p>
 
