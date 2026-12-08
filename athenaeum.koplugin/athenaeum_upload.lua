@@ -63,6 +63,11 @@ local function send_statistics_data(server_url, silent)
 
   if #stats == 0 and #vocab == 0 and annotation_count == 0 then
     logger.info("[Athenaeum] Nothing changed since last sync, skipping upload")
+    -- Nothing pending: move the watermark so the menu shows the check,
+    -- but never stamp it for a server that has not received the history
+    if not settings:serverChanged() then
+      settings:setLastSync(os.time())
+    end
     if not silent then
       UIManager:show(InfoMessage:new({ text = _("Nothing to sync."), timeout = 3 }))
     end
