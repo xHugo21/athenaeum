@@ -17,6 +17,10 @@ local PLUGIN_DIR = (debug.getinfo(1, "S").source or ""):match("@?(.*)/[^/]*$") o
 local REPO = "xHugo21/athenaeum"
 local ASSET = "athenaeum.koplugin.zip"
 local RELEASE_TAG_PATTERN = "^plugin%-v(.+)$"
+-- App releases share the releases list, so a single page of it can be all
+-- app releases: walk the pages instead of trusting the newest 20 entries
+local PER_PAGE = 100
+local MAX_PAGES = 3
 local TMP_DIR = DataStorage:getDataDir() .. "/athenaeum_update"
 local TMP_ZIP = TMP_DIR .. ".zip"
 
@@ -85,27 +89,46 @@ local function httpGet(url, dest_path, depth)
   if code ~= 200 then
     return nil, "HTTP " .. tostring(code)
   end
-  return dest_path and true or table.concat(body)
+  return dest_path and true or table.concat(body), nil, headers
+end
+
+local function nextPageUrl(headers)
+  local link = headers and (headers.link or headers.Link)
+  if not link then
+    return nil
+  end
+  for url, rel in link:gmatch('<([^>]+)>%s*;%s*rel="([^"]+)"') do
+    if rel == "next" then
+      return url
+    end
+  end
+  return nil
 end
 
 local function fetchLatest()
-  local body, err = httpGet("https://api.github.com/repos/" .. REPO .. "/releases?per_page=20")
-  if not body then
-    return { error = tostring(err) }
-  end
-  local ok, releases = pcall(JSON.decode, body)
-  if not ok or type(releases) ~= "table" then
-    return { error = _("the release info could not be read") }
-  end
-  for _, release in ipairs(releases) do
-    local version = type(release) == "table" and release.tag_name and release.tag_name:match(RELEASE_TAG_PATTERN)
-    if version and not release.draft and not release.prerelease then
-      for _, asset in ipairs(release.assets or {}) do
-        if asset.name == ASSET then
-          return { version = version, url = asset.browser_download_url }
+  local url = "https://api.github.com/repos/" .. REPO .. "/releases?per_page=" .. PER_PAGE
+  local page = 0
+  while url and page < MAX_PAGES do
+    page = page + 1
+    local body, err, headers = httpGet(url)
+    if not body then
+      return { error = tostring(err) }
+    end
+    local ok, releases = pcall(JSON.decode, body)
+    if not ok or type(releases) ~= "table" then
+      return { error = _("the release info could not be read") }
+    end
+    for _, release in ipairs(releases) do
+      local version = type(release) == "table" and release.tag_name and release.tag_name:match(RELEASE_TAG_PATTERN)
+      if version and not release.draft and not release.prerelease then
+        for _, asset in ipairs(release.assets or {}) do
+          if asset.name == ASSET then
+            return { version = version, url = asset.browser_download_url }
+          end
         end
       end
     end
+    url = nextPageUrl(headers)
   end
   return { error = T(_("no release has %1"), ASSET) }
 end
