@@ -149,10 +149,9 @@ function athenaeum:performFullSync()
           UIManager:close(progress_info)
           progress_info = InfoMessage:new({
             text = string.format(
-              _("Syncing: %d/%d books\n%d annotations for current book"),
+              _("Syncing: %d/%d books"),
               progress.current,
-              progress.total,
-              progress.annotation_count
+              progress.total
             ),
           })
           UIManager:show(progress_info)

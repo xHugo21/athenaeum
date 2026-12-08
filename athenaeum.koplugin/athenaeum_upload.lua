@@ -114,54 +114,10 @@ local function send_statistics_data(server_url, silent)
   end
 end
 
--- Send annotations for a specific book
-local function send_book_annotations(server_url, book_md5, annotations, total_pages, book_metadata)
-  local url = server_url .. API_UPLOAD_LOCATION
+-- Bulk sync all books with annotations, in batches to keep round trips
+-- low without holding every book's annotations in memory at once
+local CHUNK_SIZE = 25
 
-  -- Clean up annotations for JSON serialization
-  local cleaned_annotations = AthenaeumAnnotationReader.cleanAnnotations(annotations, total_pages)
-
-  -- Use provided book metadata instead of querying database
-  -- This allows bulk sync to work even if book isn't in statistics DB yet
-  local book_to_send = book_metadata
-
-  -- Fallback: try to get from statistics database if metadata not provided
-  if not book_to_send then
-    local all_books = AthenaeumDbReader.bookData()
-    for _, book in ipairs(all_books) do
-      if book.md5 == book_md5 then
-        book_to_send = book
-        break
-      end
-    end
-  end
-
-  -- WARN: We MUST have book metadata to send annotations
-  -- The server has a foreign key constraint: annotations.book_md5 -> book.md5
-  -- If we don't send book data, annotation insert will fail
-  if not book_to_send then
-    logger.err(
-      "[Athenaeum] Cannot sync annotations for book " .. book_md5 .. ": no book metadata available"
-    )
-    return false, { error = "No book metadata available" }
-  end
-
-  -- Create minimal payload
-  local annotations_by_book = {}
-  annotations_by_book[book_md5] = cleaned_annotations
-
-  local body = {
-    stats = {}, -- empty stats on annotations sync path, handled server side
-    books = { book_to_send }, -- Always send book metadata for FK constraint
-    annotations = annotations_by_book,
-    version = const.VERSION,
-  }
-
-  body = JSON.encode(body)
-  return callApi("POST", url, get_headers(body), body)
-end
-
--- Bulk sync all books with annotations
 local function bulk_sync_all_books(server_url, progress_callback)
   logger.info("[Athenaeum] Starting bulk sync of all books")
 
@@ -182,56 +138,53 @@ local function bulk_sync_all_books(server_url, progress_callback)
     return
   end
 
-  logger.info("[Athenaeum] Found", #books_with_annotations, "books to sync")
-
   local total_books = #books_with_annotations
+  local url = server_url .. API_UPLOAD_LOCATION
+  local settings = AthenaeumSettings:new()
   local success_count = 0
   local failed_count = 0
 
-  -- Sync each book one by one
-  for i, book_info in ipairs(books_with_annotations) do
-    logger.info(
-      string.format(
-        "[Athenaeum] Syncing book %d/%d (MD5: %s, %d annotations)",
-        i,
-        total_books,
-        book_info.md5,
-        book_info.annotation_count
-      )
-    )
+  logger.info("[Athenaeum] Found", total_books, "books to sync")
 
-    -- Report progress
+  for chunk_start = 1, total_books, CHUNK_SIZE do
+    local chunk_end = math.min(chunk_start + CHUNK_SIZE - 1, total_books)
+
+    -- One request carries a batch of books plus their annotations.
+    -- The server needs each book's metadata alongside its annotations:
+    -- its annotations table references the book row.
+    local books = {}
+    local annotations_by_book = {}
+    for i = chunk_start, chunk_end do
+      local book_info = books_with_annotations[i]
+      books[#books + 1] = book_info.book_metadata
+      annotations_by_book[book_info.md5] =
+        AthenaeumAnnotationReader.cleanAnnotations(book_info.annotations, book_info.total_pages)
+    end
+
     if progress_callback then
       progress_callback({
         phase = "syncing",
-        current = i,
+        current = chunk_end,
         total = total_books,
-        book_md5 = book_info.md5,
-        annotation_count = book_info.annotation_count,
       })
     end
 
-    -- Send annotations for this book
-    local ok, response = send_book_annotations(
-      server_url,
-      book_info.md5,
-      book_info.annotations,
-      book_info.total_pages,
-      book_info.book_metadata -- Pass metadata from sidecar
-    )
+    local body = JSON.encode({
+      stats = {}, -- stats were already synced by send_statistics_data
+      books = books,
+      annotations = annotations_by_book,
+      version = const.VERSION,
+    })
+
+    local ok = callApi("POST", url, get_headers(body, settings), body)
 
     if ok then
-      success_count = success_count + 1
-      logger.info("[Athenaeum] Successfully synced book:", book_info.md5)
+      success_count = success_count + (chunk_end - chunk_start + 1)
     else
-      failed_count = failed_count + 1
-      logger.err("[Athenaeum] Failed to sync book:", book_info.md5)
-    end
-
-    -- Small delay between requests to avoid overwhelming the server
-    -- and to allow UI to update
-    if i < total_books then
-      UIManager:nextTick(function() end)
+      failed_count = failed_count + (chunk_end - chunk_start + 1)
+      logger.err(
+        string.format("[Athenaeum] Failed to sync books %d-%d", chunk_start, chunk_end)
+      )
     end
   end
 
