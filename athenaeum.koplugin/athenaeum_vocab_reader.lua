@@ -14,17 +14,20 @@ local function exists(path)
   return file ~= nil
 end
 
-function AthenaeumVocabReader.vocabularyData()
+function AthenaeumVocabReader.vocabularyData(since)
   if not exists(db_location) then
     return {}
   end
 
   local ok, rows = pcall(function()
     local conn = SQ3.open(db_location)
-    local result, count = conn:exec(
+    local query =
       "SELECT v.word, v.create_time, v.prev_context, v.next_context, t.name "
-        .. "FROM vocabulary v LEFT JOIN title t ON t.id = v.title_id"
-    )
+      .. "FROM vocabulary v LEFT JOIN title t ON t.id = v.title_id"
+    if since then
+      query = query .. string.format(" WHERE v.create_time >= %d", since)
+    end
+    local result, count = conn:exec(query)
     conn:close()
     local entries = {}
     for i = 1, count do

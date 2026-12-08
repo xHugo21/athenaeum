@@ -73,7 +73,7 @@ function AthenaeumDbReader.bookData()
   return books
 end
 
-function AthenaeumDbReader.progressData(books)
+function AthenaeumDbReader.progressData(books, since)
   books = books or AthenaeumDbReader.bookData()
 
   local md5_by_id = {}
@@ -81,8 +81,13 @@ function AthenaeumDbReader.progressData(books)
     md5_by_id[book.id] = book.md5
   end
 
+  local query = "SELECT * FROM page_stat_data"
+  if since then
+    query = query .. string.format(" WHERE start_time >= %d", since)
+  end
+
   local conn = SQ3.open(db_location)
-  local result, rows = conn:exec("SELECT * FROM page_stat_data")
+  local result, rows = conn:exec(query)
   local stats = {}
 
   for i = 1, rows do

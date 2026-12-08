@@ -11,15 +11,19 @@ local UIManager = require("ui/uimanager")
 local const = require("athenaeum_const")
 
 local API_UPLOAD_LOCATION = "/api/plugin/import"
+-- Re-send window on top of the watermark: the server upserts everything,
+-- so overlapping rows are free and this guards against the device clock
+-- jumping backwards (e.g. after an NTP sync on resume).
+local OVERLAP_S = 3600
 
 local AthenaeumUpload = {}
 
-local function get_headers(body)
+local function get_headers(body, settings)
   local headers = {
     ["Content-Type"] = "application/json",
     ["Content-Length"] = tostring(#body),
   }
-  local api_key = AthenaeumSettings:new():getAPIKey()
+  local api_key = (settings or AthenaeumSettings:new()):getAPIKey()
   if api_key ~= "" then
     headers["X-API-Key"] = api_key
   end
@@ -40,6 +44,8 @@ end
 
 local function send_statistics_data(server_url, silent)
   local url = server_url .. API_UPLOAD_LOCATION
+  local settings = AthenaeumSettings:new()
+  local since = settings:getLastSync() - OVERLAP_S
 
   AthenaeumDbReader.flushStatistics()
   local books = AthenaeumDbReader.bookData()
@@ -52,21 +58,52 @@ local function send_statistics_data(server_url, silent)
     annotation_count = annotation_count + #book_annotations
   end
 
+  local stats = AthenaeumDbReader.progressData(books, since)
+  local vocab = AthenaeumVocabReader.vocabularyData(since)
+
+  if #stats == 0 and #vocab == 0 and annotation_count == 0 then
+    logger.info("[Athenaeum] Nothing changed since last sync, skipping upload")
+    if not silent then
+      UIManager:show(InfoMessage:new({ text = _("Nothing to sync."), timeout = 3 }))
+    end
+    return
+  end
+
   if annotation_count > 0 then
     logger.info("[Athenaeum] Syncing", annotation_count, "annotations")
   end
 
-  local body = {
-    stats = AthenaeumDbReader.progressData(books),
-    books = books,
+  -- Only send metadata for books the delta touches: books with new stats,
+  -- plus annotated ones (the server needs book metadata to attach
+  -- annotations to, its annotations table references the book row).
+  local touched = {}
+  for _, row in ipairs(stats) do
+    touched[row.book_md5] = true
+  end
+  for md5 in pairs(annotations) do
+    touched[md5] = true
+  end
+
+  local delta_books = {}
+  for _, book in ipairs(books) do
+    if touched[book.md5] then
+      delta_books[#delta_books + 1] = book
+    end
+  end
+
+  local body = JSON.encode({
+    stats = stats,
+    books = delta_books,
     annotations = annotations,
-    vocab = AthenaeumVocabReader.vocabularyData(),
+    vocab = vocab,
     version = const.VERSION,
-  }
+  })
 
-  body = JSON.encode(body)
+  local ok, response = callApi("POST", url, get_headers(body, settings), body)
 
-  local ok, response = callApi("POST", url, get_headers(body), body)
+  if ok then
+    settings:setLastSync(os.time())
+  end
 
   if not silent then
     if ok then

@@ -21,6 +21,7 @@ local DEFAULTS = {
   sync_on_suspend = true,
   aggressive_suspend_sync = false,
   suspend_connect_timeout_s = 10, -- clamped to [3, 60]
+  last_sync = 0, -- os.time() of the last successful upload, drives delta syncs
 }
 
 local function open_settings_handle()
@@ -194,6 +195,14 @@ function AthenaeumSettings:setSuspendConnectTimeout(sec)
   end
   t = clamp(t, 3, 60)
   return self:update({ suspend_connect_timeout_s = t })
+end
+
+function AthenaeumSettings:getLastSync()
+  return self.data.last_sync or DEFAULTS.last_sync
+end
+
+function AthenaeumSettings:setLastSync(t)
+  return self:update({ last_sync = t })
 end
 
 function AthenaeumSettings:editServerSettings()
