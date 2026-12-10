@@ -4,7 +4,7 @@
 <style>
   main { display: flex; flex-direction: column; padding-bottom: 18px; }
   .chat { display: flex; flex: 1; flex-direction: column; max-width: 720px; margin: 0 auto; width: 100%; }
-  .chat[data-empty] { justify-content: center; }
+  .chat[data-empty] { justify-content: center; padding-bottom: 66px; }
   .chat-log { flex: 1; display: flex; flex-direction: column; gap: 22px; padding-bottom: 20px; }
   .chat-log:empty { display: none; }
   .chat-intro { display: none; text-align: center; font-size: 26px; font-weight: 600; letter-spacing: -.02em; margin-bottom: 18px; }
@@ -47,6 +47,7 @@
   .composer-send:disabled { opacity: .45; cursor: default; }
   @media (max-width: 560px) {
     main { padding-bottom: 10px; }
+    .chat[data-empty] { padding-bottom: 62px; }
     .chat-intro { font-size: 22px; }
     .composer { bottom: 10px; }
     .msg.user { max-width: 92%; }
