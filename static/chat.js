@@ -1,12 +1,11 @@
 (() => {
+  const chat = document.getElementById('chat');
   const form = document.getElementById('chat-form');
   const log = document.getElementById('chat-log');
-  if (!form || !log) return;
+  if (!chat || !form || !log) return;
 
   const input = document.getElementById('chat-input');
   const send = document.getElementById('chat-send');
-  const hello = document.getElementById('chat-hello');
-  const reset = document.getElementById('chat-new');
   const turns = [];
   let busy = false;
 
@@ -84,8 +83,7 @@
   const ask = async question => {
     busy = true;
     send.disabled = true;
-    hello.hidden = true;
-    reset.hidden = false;
+    chat.removeAttribute('data-empty');
     log.append(user(question));
     const wait = thinking();
     log.append(wait);
@@ -134,22 +132,5 @@
   input.addEventListener('input', () => {
     input.style.height = 'auto';
     input.style.height = `${Math.min(input.scrollHeight, 160)}px`;
-  });
-
-  document.querySelectorAll('.chip').forEach(chip => {
-    chip.addEventListener('click', () => {
-      input.value = chip.textContent;
-      submit();
-    });
-  });
-
-  reset.addEventListener('click', () => {
-    turns.length = 0;
-    log.replaceChildren(hello);
-    hello.hidden = false;
-    reset.hidden = true;
-    input.value = '';
-    input.style.height = 'auto';
-    input.focus();
   });
 })();
