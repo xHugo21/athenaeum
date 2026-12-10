@@ -1,11 +1,15 @@
 use axum::body::Body;
 use axum::http::{header, Request, StatusCode};
 use http_body_util::BodyExt;
+use serde_json::{json, Value};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 use tower::ServiceExt;
 
 use athenaeum::{app, db, lifespan};
+
+const FIRST: &str = "which book did I rate highest";
+const SECOND: &str = "and how many pages";
 
 async fn spawn_ai() -> String {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -37,16 +41,19 @@ async fn spawn_ai() -> String {
                     }
                 };
                 let text = String::from_utf8_lossy(&buf).to_string();
-                if !text[..body_start].to_ascii_lowercase().contains("authorization: bearer key123") {
-                    socket.write_all(b"HTTP/1.1 500 Internal Server Error\r\ncontent-length: 0\r\nconnection: close\r\n\r\n").await.ok();
-                    return;
-                }
+                let headers_ok = text[..body_start].to_ascii_lowercase().contains("authorization: bearer key123");
                 let body = text[body_start..].to_string();
-                let content = if body.contains("Return only the query") {
-                    "SELECT title, rating FROM books ORDER BY rating DESC"
+                let reply = if !headers_ok {
+                    None
+                } else if body.contains("Return only the query") {
+                    let carries_history = !body.contains("and how many pages") || body.contains(FIRST);
+                    carries_history.then_some("SELECT title, rating FROM books ORDER BY rating DESC")
                 } else if body.contains("Piranesi — Susanna Clarke (finished)") {
-                    "Your highest rated book is Piranesi."
+                    Some("Your highest rated book is Piranesi.")
                 } else {
+                    None
+                };
+                let Some(content) = reply else {
                     socket.write_all(b"HTTP/1.1 500 Internal Server Error\r\ncontent-length: 0\r\nconnection: close\r\n\r\n").await.ok();
                     return;
                 };
@@ -66,8 +73,26 @@ async fn spawn_ai() -> String {
     format!("http://{addr}")
 }
 
+async fn ask(router: &axum::Router, body: Value) -> Value {
+    let response = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/ask")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(body.to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let bytes = response.into_body().collect().await.unwrap().to_bytes();
+    serde_json::from_slice(&bytes).unwrap()
+}
+
 #[tokio::test]
-async fn ask_runs_model_sql_and_answers_in_prose() {
+async fn ask_runs_model_sql_and_keeps_the_thread() {
     let base = spawn_ai().await;
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("athenaeum.db");
@@ -88,21 +113,22 @@ async fn ask_runs_model_sql_and_answers_in_prose() {
         .unwrap();
     }
     let router = app::router();
-    let response = router
-        .clone()
-        .oneshot(
-            Request::builder()
-                .method("POST")
-                .uri("/ask")
-                .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
-                .body(Body::from("q=which+book+did+I+rate+highest"))
-                .unwrap(),
-        )
-        .await
-        .unwrap();
-    assert_eq!(response.status(), StatusCode::OK);    let bytes = response.into_body().collect().await.unwrap().to_bytes();
-    let body = String::from_utf8_lossy(&bytes).to_string();
-    assert!(body.contains("Your highest rated book is Piranesi."), "{body}");
-    assert!(body.contains("SELECT title, rating FROM books ORDER BY rating DESC"));
-    assert!(body.contains("<th"), "expected a results table, got: {body}");
+
+    let first = ask(&router, json!({ "q": FIRST })).await;
+    assert!(first["error"].is_null(), "{first}");
+    assert_eq!(first["answer"], "Your highest rated book is Piranesi.");
+    assert_eq!(first["sql"], "SELECT title, rating FROM books ORDER BY rating DESC");
+    assert_eq!(first["columns"], json!(["title", "rating"]));
+    assert_eq!(first["rows"], json!([["Piranesi", 4.5]]));
+
+    let second = ask(
+        &router,
+        json!({
+            "q": SECOND,
+            "turns": [{ "q": FIRST, "sql": first["sql"], "answer": first["answer"] }],
+        }),
+    )
+    .await;
+    assert!(second["error"].is_null(), "{second}");
+    assert_eq!(second["answer"], "Your highest rated book is Piranesi.");
 }

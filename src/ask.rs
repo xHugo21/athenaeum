@@ -1,7 +1,6 @@
 use axum::extract::State;
 use axum::http::{HeaderMap, Uri};
-use axum::response::{Html, IntoResponse, Redirect, Response};
-use axum::Form;
+use axum::response::{Html, Json};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -12,94 +11,89 @@ use crate::db::{self, SCHEMA};
 use crate::templates;
 
 const MAX_ROWS: usize = 100;
+const MAX_TURNS: usize = 6;
 
 #[derive(Deserialize)]
-pub struct AskForm {
-    pub q: String,
+pub struct AskRequest {
+    #[serde(default)]
+    q: String,
+    #[serde(default)]
+    turns: Vec<Turn>,
+}
+
+#[derive(Deserialize)]
+struct Turn {
+    #[serde(default)]
+    q: String,
+    #[serde(default)]
+    sql: String,
+    #[serde(default)]
+    answer: String,
 }
 
 pub async fn page(State(state): State<AppState>, uri: Uri, headers: HeaderMap) -> Html<String> {
-    Html(templates::render(
-        &state.env,
-        "ask.html",
-        context(&uri, &headers, json!({})),
-    ))
+    let context = json!({
+        "session": session_active(&headers),
+        "static_v": config::static_v(),
+        "request": request_ctx(&uri),
+        "configured": configured(),
+    });
+    Html(templates::render(&state.env, "ask.html", context))
 }
 
-pub async fn ask(
-    State(state): State<AppState>,
-    uri: Uri,
-    headers: HeaderMap,
-    Form(form): Form<AskForm>,
-) -> Response {
-    let question = form.q.trim().to_string();
+pub async fn ask(Json(request): Json<AskRequest>) -> Json<Value> {
+    let question = request.q.trim().to_string();
     if question.is_empty() {
-        return Redirect::to("/ask").into_response();
+        return Json(json!({ "error": "Ask something first." }));
     }
-    let mut extra = json!({ "question": question });
     if !configured() {
-        extra["error"] = json!("The AI endpoint is not configured.");
-        return respond(&state, &uri, &headers, extra);
+        return Json(json!({ "error": "The AI endpoint is not configured. Set ATHENAEUM_AI_URL and ATHENAEUM_AI_MODEL, then restart." }));
     }
-    let reply = match chat(vec![
-        json!({"role": "system", "content": format!("You turn questions about a reading tracker into one SQLite query. Return only the query: a single SELECT (or WITH ... SELECT), no markdown, no explanation, no semicolon. Timestamps are unix seconds, days are YYYY-MM-DD strings. Schema:\n{SCHEMA}")}),
-        json!({"role": "user", "content": question}),
-    ])
-    .await
-    {
-        Ok(reply) => reply,
-        Err(error) => {
-            extra["error"] = json!(error);
-            return respond(&state, &uri, &headers, extra);
+    let turns: Vec<&Turn> = request.turns.iter().rev().take(MAX_TURNS).collect::<Vec<_>>().into_iter().rev().collect();
+
+    let mut messages = vec![json!({"role": "system", "content": format!("You turn questions about a reading tracker into one SQLite query. Return only the query: a single SELECT (or WITH ... SELECT), no markdown, no explanation, no semicolon. Timestamps are unix seconds, days are YYYY-MM-DD strings. Schema:\n{SCHEMA}")})];
+    for turn in &turns {
+        if !turn.q.is_empty() {
+            messages.push(json!({"role": "user", "content": clip(&turn.q, 300)}));
         }
+        if !turn.sql.is_empty() {
+            messages.push(json!({"role": "assistant", "content": clip(&turn.sql, 600)}));
+        }
+    }
+    messages.push(json!({"role": "user", "content": question}));
+    let reply = match chat(messages).await {
+        Ok(reply) => reply,
+        Err(error) => return Json(json!({ "error": error })),
     };
     let sql = extract_sql(&reply);
     if !is_safe_select(&sql) {
-        extra["error"] = json!("The AI did not return a query I am allowed to run.");
-        return respond(&state, &uri, &headers, extra);
+        return Json(json!({ "error": "The AI did not return a query I am allowed to run." }));
     }
     let (columns, rows) = match run_query(&sql) {
         Ok(result) => result,
-        Err(error) => {
-            extra["error"] = json!(format!("The query failed: {error}"));
-            return respond(&state, &uri, &headers, extra);
-        }
+        Err(error) => return Json(json!({ "error": format!("The query failed: {error}") })),
     };
-    let answer = chat(vec![
-        json!({"role": "system", "content": format!("You answer questions about the user's reading data. Answer in the language of the question, in one or two short sentences, using only the rows provided. Do not mention SQL. The user's books (never recommend a book from this list; prefer their tbr queue or something new):\n{}", library())}),
-        json!({"role": "user", "content": format!("{question}\n\nRows:\n{}", Value::Array(prompt_rows(&rows)))}),
-    ])
-    .await
-    .ok();
-    extra["answer"] = answer.into();
-    extra["sql"] = json!(sql);
-    extra["columns"] = json!(columns);
-    extra["rows"] = json!(rows);
-    respond(&state, &uri, &headers, extra)
-}
 
-fn respond(state: &AppState, uri: &Uri, headers: &HeaderMap, extra: Value) -> Response {
-    Html(templates::render(
-        &state.env,
-        "ask.html",
-        context(uri, headers, extra),
-    ))
-    .into_response()
-}
-
-fn context(uri: &Uri, headers: &HeaderMap, extra: Value) -> Value {
-    let mut context = json!({
-        "session": session_active(headers),
-        "static_v": config::static_v(),
-        "request": request_ctx(uri),
-        "configured": configured(),
-    });
-    if let (Some(dst), Some(src)) = (context.as_object_mut(), extra.as_object()) {
-        for (key, value) in src {
-            dst.insert(key.clone(), value.clone());
+    let mut prose = vec![json!({"role": "system", "content": format!("You answer questions about the user's reading data. Answer in the language of the question, in one or two short sentences, using only the rows provided. Do not mention SQL. The user's books (never recommend a book from this list; prefer their tbr queue or something new):\n{}", library())})];
+    for turn in &turns {
+        if !turn.q.is_empty() && !turn.answer.is_empty() {
+            prose.push(json!({"role": "user", "content": clip(&turn.q, 300)}));
+            prose.push(json!({"role": "assistant", "content": clip(&turn.answer, 500)}));
         }
     }
-    context
+    prose.push(json!({"role": "user", "content": format!("{question}\n\nRows:\n{}", Value::Array(prompt_rows(&rows)))}));
+    let answer = chat(prose).await.ok();
+
+    Json(json!({
+        "answer": answer,
+        "sql": sql,
+        "columns": columns,
+        "rows": rows,
+    }))
+}
+
+fn clip(text: &str, max: usize) -> String {
+    text.chars().take(max).collect()
 }
 
 fn configured() -> bool {
@@ -183,7 +177,8 @@ pub fn library() -> String {
     lines.join("\n")
 }
 
-fn prompt_rows(rows: &[Vec<Value>]) -> Vec<Value> {    rows.iter()
+fn prompt_rows(rows: &[Vec<Value>]) -> Vec<Value> {
+    rows.iter()
         .take(30)
         .map(|row| {
             Value::Array(

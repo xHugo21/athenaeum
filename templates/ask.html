@@ -2,50 +2,93 @@
 {% block title %}Ask · athenaeum{% endblock %}
 {% block content %}
 <style>
-  .ask-row { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
-  .ask-row .field { flex: 1 1 320px; }
-  .ask-answer { font-size: 15px; max-width: 640px; margin: 20px 0 4px; }
-  .ask-table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 13px; }
-  .ask-table th, .ask-table td { text-align: left; padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
-  .ask-table th { color: var(--muted); font-weight: 500; font-size: 12px; white-space: nowrap; }
-  .ask-capped { font-size: 12px; color: var(--muted); margin-top: 8px; }
-  .ask-sql { margin-top: 16px; }
-  .ask-sql pre { font-size: 12px; overflow-x: auto; }
-  .ask-sql summary { color: var(--muted); font-size: 12px; cursor: pointer; }
+  .chat { display: flex; flex-direction: column; max-width: 720px; margin: 0 auto; min-height: calc(100vh - 190px); }
+  .chat-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+  .chat-head .title { display: flex; align-items: baseline; gap: 10px; }
+  .chat-head h1 { font-size: 22px; }
+  .chat-log { flex: 1; display: flex; flex-direction: column; gap: 22px; padding-bottom: 20px; }
+  .chat-hello { margin-top: 12px; }
+  .chat-hello p { color: var(--muted); font-size: 13px; max-width: 58ch; }
+  .chat-examples { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  .chip {
+    border: 1px solid var(--line-2); background: var(--surface); color: var(--text-2);
+    border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 12.5px; cursor: pointer;
+    transition: background .12s ease, color .12s ease, border-color .12s ease;
+  }
+  .chip:hover { background: var(--surface-2); color: var(--text); border-color: var(--line-2); }
+  .msg { display: flex; flex-direction: column; gap: 10px; }
+  .msg-text { font-size: 14px; line-height: 1.65; white-space: pre-wrap; }
+  .msg.user { align-self: flex-end; max-width: 84%; background: var(--surface-2); border: 1px solid var(--line); border-radius: 16px; padding: 9px 14px; }
+  .msg.agent { width: 100%; }
+  .msg.error .msg-text { color: var(--danger); }
+  .msg.thinking { flex-direction: row; gap: 5px; align-items: center; padding: 6px 0; }
+  .msg.thinking .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); animation: pulse 1.1s infinite ease-in-out; }
+  .msg.thinking .dot:nth-child(2) { animation-delay: .16s; }
+  .msg.thinking .dot:nth-child(3) { animation-delay: .32s; }
+  @keyframes pulse { 0%, 60%, 100% { opacity: .25; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-2px); } }
+  .msg-table { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r); }
+  .msg-table table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .msg-table th, .msg-table td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .msg-table tr:last-child td { border-bottom: 0; }
+  .msg-table th { color: var(--muted); font-weight: 500; font-size: 12px; white-space: nowrap; background: var(--surface-2); }
+  .msg-capped { font-size: 12px; color: var(--muted); }
+  .msg-sql summary { color: var(--muted); font-size: 12px; cursor: pointer; width: fit-content; }
+  .msg-sql pre { font-family: "Geist Mono", ui-monospace, monospace; font-size: 12px; overflow-x: auto; margin-top: 6px; color: var(--text-2); }
+  .composer {
+    position: sticky; bottom: 10px; display: flex; align-items: flex-end; gap: 8px;
+    background: var(--surface); border: 1px solid var(--line-2); border-radius: 16px;
+    padding: 8px 8px 8px 14px; box-shadow: var(--shadow-2);
+  }
+  .composer textarea {
+    flex: 1; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 14px;
+    line-height: 1.5; resize: none; max-height: 160px; padding: 6px 0; outline: none;
+  }
+  .composer textarea::placeholder { color: var(--muted); }
+  .composer-send {
+    flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
+    width: 32px; height: 32px; border: 0; border-radius: 50%;
+    background: var(--accent-strong); color: var(--on-accent); cursor: pointer;
+  }
+  .composer-send:disabled { opacity: .45; cursor: default; }
   @media (max-width: 560px) {
-    .ask-row .field { flex: 1 1 100%; }
-    .ask-row .btn { width: 100%; }
+    .chat { min-height: calc(100vh - 150px); }
+    .msg.user { max-width: 92%; }
   }
 </style>
 
-<div class="page-head">
-  <div class="title"><h1>Ask</h1><span class="sub">questions over your library</span></div>
+<div class="chat">
+  <div class="chat-head">
+    <div class="title"><h1>Ask</h1><span class="count">questions over your library</span></div>
+    <button class="btn btn-ghost" type="button" id="chat-new" hidden>New chat</button>
+  </div>
+
+  {% if not configured %}
+  <div class="empty" style="margin-bottom:18px">
+    The AI endpoint is not configured. Set <code>ATHENAEUM_AI_URL</code> (any OpenAI-compatible
+    <code>/chat/completions</code> URL) and <code>ATHENAEUM_AI_MODEL</code>, plus
+    <code>ATHENAEUM_AI_API_KEY</code> if the endpoint needs one, then restart.
+  </div>
+  {% endif %}
+
+  <div class="chat-log" id="chat-log" aria-live="polite">
+    <div class="chat-hello" id="chat-hello">
+      <p>Answers come from your own database — time read, pages, ratings, streaks, words. The SQL the model wrote sits under each result.</p>
+      <div class="chat-examples">
+        <button type="button" class="chip">What did I read last month?</button>
+        <button type="button" class="chip">Which author have I spent the most time on?</button>
+        <button type="button" class="chip">What did I rate highest this year?</button>
+        <button type="button" class="chip">What should I read next?</button>
+      </div>
+    </div>
+  </div>
+
+  <form class="composer" id="chat-form">
+    <label class="sr-only" for="chat-input">Question</label>
+    <textarea id="chat-input" rows="1" maxlength="500" placeholder="Ask about your library" autocomplete="off" enterkeyhint="send"></textarea>
+    <button class="composer-send" id="chat-send" type="submit" aria-label="Send">
+      <svg class="icon icon-sm" aria-hidden="true"><use href="#i-arrow-right"/></svg>
+    </button>
+  </form>
 </div>
-
-{% if not configured %}
-<div class="empty" style="margin-top:20px">
-  The AI endpoint is not configured. Set <code>ATHENAEUM_AI_URL</code> (any OpenAI-compatible
-  <code>/chat/completions</code> URL) and <code>ATHENAEUM_AI_MODEL</code>, plus
-  <code>ATHENAEUM_AI_API_KEY</code> if the endpoint needs one, then restart.
-</div>
-{% endif %}
-
-<form class="ask-row" method="post" action="/ask">
-  <label class="field"><span>Question</span><input name="q" required maxlength="500" placeholder="Which author have I read the most?" value="{{ question or '' }}"></label>
-  <button class="btn btn-primary" type="submit">Ask</button>
-</form>
-
-{% if error %}<div class="empty" style="margin-top:20px">{{ error }}</div>{% endif %}
-{% if answer %}<p class="ask-answer">{{ answer }}</p>{% endif %}
-
-{% if rows %}
-<table class="ask-table">
-  <thead><tr>{% for column in columns %}<th scope="col">{{ column }}</th>{% endfor %}</tr></thead>
-  <tbody>
-    {% for row in rows %}<tr>{% for cell in row %}<td>{% if cell is none %}—{% else %}{{ cell }}{% endif %}</td>{% endfor %}</tr>{% endfor %}
-  </tbody>
-</table>
-{% if rows | length == 100 %}<p class="ask-capped">Showing the first 100 rows.</p>{% endif %}
-<details class="ask-sql"><summary>SQL</summary><pre>{{ sql }}</pre></details>
-{% endif %}
 {% endblock %}
+{% block scripts %}<script src="/static/ask.js?v={{ static_v }}"></script>{% endblock %}
