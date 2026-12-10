@@ -1,8 +1,9 @@
 {% extends "base.html" %}
-{% block title %}Ask · athenaeum{% endblock %}
+{% block title %}Chat · athenaeum{% endblock %}
 {% block content %}
 <style>
-  .chat { display: flex; flex-direction: column; max-width: 720px; margin: 0 auto; min-height: calc(100vh - 190px); }
+  main { display: flex; flex-direction: column; padding-bottom: 10px; }
+  .chat { display: flex; flex: 1; flex-direction: column; max-width: 720px; margin: 0 auto; }
   .chat-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
   .chat-head .title { display: flex; align-items: baseline; gap: 10px; }
   .chat-head h1 { font-size: 22px; }
@@ -32,17 +33,20 @@
   .msg-table tr:last-child td { border-bottom: 0; }
   .msg-table th { color: var(--muted); font-weight: 500; font-size: 12px; white-space: nowrap; background: var(--surface-2); }
   .msg-capped { font-size: 12px; color: var(--muted); }
-  .msg-sql summary { color: var(--muted); font-size: 12px; cursor: pointer; width: fit-content; }
+  .msg-results summary, .msg-sql summary { color: var(--muted); font-size: 12px; cursor: pointer; width: fit-content; }
+  .msg-results summary:hover, .msg-sql summary:hover { color: var(--text); }
   .msg-sql pre { font-family: "Geist Mono", ui-monospace, monospace; font-size: 12px; overflow-x: auto; margin-top: 6px; color: var(--text-2); }
   .composer {
-    position: sticky; bottom: 10px; display: flex; align-items: flex-end; gap: 8px;
+    position: sticky; bottom: 8px; display: flex; align-items: flex-end; gap: 8px;
     background: var(--surface); border: 1px solid var(--line-2); border-radius: 16px;
-    padding: 8px 8px 8px 14px; box-shadow: var(--shadow-2);
+    padding: 6px 6px 6px 14px; box-shadow: var(--shadow-2);
   }
+  .composer:focus-within { border-color: var(--muted); }
   .composer textarea {
-    flex: 1; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 14px;
-    line-height: 1.5; resize: none; max-height: 160px; padding: 6px 0; outline: none;
+    flex: 1; height: 33px; min-height: 33px; border: 0; background: transparent; color: var(--text);
+    font: inherit; font-size: 14px; line-height: 1.5; resize: none; max-height: 160px; padding: 6px 0;
   }
+  .composer textarea:focus, .composer textarea:focus-visible { outline: none; }
   .composer textarea::placeholder { color: var(--muted); }
   .composer-send {
     flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
@@ -51,14 +55,14 @@
   }
   .composer-send:disabled { opacity: .45; cursor: default; }
   @media (max-width: 560px) {
-    .chat { min-height: calc(100vh - 150px); }
+    main { padding-bottom: 8px; }
     .msg.user { max-width: 92%; }
   }
 </style>
 
 <div class="chat">
   <div class="chat-head">
-    <div class="title"><h1>Ask</h1><span class="count">questions over your library</span></div>
+    <div class="title"><h1>Chat</h1><span class="count">questions over your library</span></div>
     <button class="btn btn-ghost" type="button" id="chat-new" hidden>New chat</button>
   </div>
 
@@ -91,4 +95,4 @@
   </form>
 </div>
 {% endblock %}
-{% block scripts %}<script src="/static/ask.js?v={{ static_v }}"></script>{% endblock %}
+{% block scripts %}<script src="/static/chat.js?v={{ static_v }}"></script>{% endblock %}

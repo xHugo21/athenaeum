@@ -1,6 +1,6 @@
 pub mod annotations;
 pub mod api;
-pub mod ask;
+pub mod chat;
 pub mod tbr;
 pub mod app;
 pub mod auth;

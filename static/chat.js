@@ -46,13 +46,17 @@
   const agent = data => {
     const wrap = el('div', 'msg agent');
     if (data.answer) wrap.append(el('p', 'msg-text', data.answer));
+    const rows = data.rows || [];
     if (data.columns?.length) {
-      wrap.append(table(data.columns, data.rows || []));
-      if ((data.rows || []).length === 100) wrap.append(el('p', 'msg-capped', 'Showing the first 100 rows.'));
+      const results = el('details', 'msg-results');
+      results.append(el('summary', null, rows.length === 1 ? 'Show 1 row' : `Show ${rows.length} rows`));
+      results.append(table(data.columns, rows));
+      if (rows.length === 100) results.append(el('p', 'msg-capped', 'Showing the first 100 rows.'));
+      wrap.append(results);
       if (data.sql) {
-        const details = el('details', 'msg-sql');
-        details.append(el('summary', null, 'SQL'), el('pre', null, data.sql));
-        wrap.append(details);
+        const sql = el('details', 'msg-sql');
+        sql.append(el('summary', null, 'SQL'), el('pre', null, data.sql));
+        wrap.append(sql);
       }
     }
     return wrap;
@@ -87,7 +91,7 @@
     log.append(wait);
     bottom();
     try {
-      const response = await fetch('/ask', {
+      const response = await fetch('/chat', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ q: question, turns }),

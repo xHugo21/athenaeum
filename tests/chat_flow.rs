@@ -79,7 +79,7 @@ async fn ask(router: &axum::Router, body: Value) -> Value {
         .oneshot(
             Request::builder()
                 .method("POST")
-                .uri("/ask")
+                .uri("/chat")
                 .header(header::CONTENT_TYPE, "application/json")
                 .body(Body::from(body.to_string()))
                 .unwrap(),
@@ -92,7 +92,7 @@ async fn ask(router: &axum::Router, body: Value) -> Value {
 }
 
 #[tokio::test]
-async fn ask_runs_model_sql_and_keeps_the_thread() {
+async fn chat_runs_model_sql_and_keeps_the_thread() {
     let base = spawn_ai().await;
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("athenaeum.db");

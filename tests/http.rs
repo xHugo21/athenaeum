@@ -709,21 +709,21 @@ async fn password_gate_redirects_and_logs_in() {
 }
 
 #[tokio::test]
-async fn ask_page_shows_setup_hint_and_validates_questions() {
+async fn chat_page_shows_setup_hint_and_validates_questions() {
     std::env::remove_var("ATHENAEUM_AI_URL");
     std::env::remove_var("ATHENAEUM_AI_MODEL");
     let (_guard, _dir, router) = setup("", seed);
 
-    let (status, _, body) = send(&router, get("/ask")).await;
+    let (status, _, body) = send(&router, get("/chat")).await;
     assert_eq!(status, StatusCode::OK);
     assert!(body.contains("ATHENAEUM_AI_URL"));
     assert!(body.contains("id=\"chat-log\""));
 
-    let (status, _, body) = send(&router, post_json("/ask", &json!({"q": "which author do I read the most?"}), None)).await;
+    let (status, _, body) = send(&router, post_json("/chat", &json!({"q": "which author do I read the most?"}), None)).await;
     assert_eq!(status, StatusCode::OK);
     assert!(body.contains("not configured"), "{body}");
 
-    let (status, _, body) = send(&router, post_json("/ask", &json!({"q": "  "}), None)).await;
+    let (status, _, body) = send(&router, post_json("/chat", &json!({"q": "  "}), None)).await;
     assert_eq!(status, StatusCode::OK);
     assert!(body.contains("Ask something first"), "{body}");
 }

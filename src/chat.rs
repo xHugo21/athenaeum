@@ -38,7 +38,7 @@ pub async fn page(State(state): State<AppState>, uri: Uri, headers: HeaderMap) -
         "request": request_ctx(&uri),
         "configured": configured(),
     });
-    Html(templates::render(&state.env, "ask.html", context))
+    Html(templates::render(&state.env, "chat.html", context))
 }
 
 pub async fn ask(Json(request): Json<AskRequest>) -> Json<Value> {

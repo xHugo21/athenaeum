@@ -42,9 +42,9 @@ cargo run --release
 
 Accessible through http://localhost:8000, or `ATHENAEUM_PORT=<port>` to move it.
 
-## Ask
+## Chat
 
-The **Ask** page answers questions about your library ("which author have I read the most?", "what's my longest reading streak?") in a chat that remembers the last few turns, so you can follow up ("and how many pages?"). Each question has a model write one SQLite query over your database. The query is validated (single `SELECT` or `WITH ... SELECT`) and executed with `PRAGMA query_only=ON`, so it cannot write, then a second call turns the rows into a short answer.
+The **Chat** page answers questions about your library ("which author have I read the most?", "what's my longest reading streak?") in a chat that remembers the last few turns, so you can follow up ("and how many pages?"). Each question has a model write one SQLite query over your database. The query is validated (single `SELECT` or `WITH ... SELECT`) and executed with `PRAGMA query_only=ON`, so it cannot write, then a second call turns the rows into a short answer.
 
 Point it at any OpenAI-compatible chat completions endpoint:
 
