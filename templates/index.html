@@ -1018,11 +1018,21 @@
   if (localStorage.getItem('athenaeum-shelf') === '1') setView(true);
   radial();
   syncUrl();
-  if ({{ morph_book | tojson }} !== null) {
+  // Standalone mode: iOS skips scroll restoration on back traversals.
+  const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  const backNav = performance.getEntriesByType('navigation')[0]?.type === 'back_forward';
+  if ({{ morph_book | tojson }} !== null || (standalone && backNav)) {
     const savedScroll = Number(sessionStorage.getItem('athenaeum-scroll') || 0);
     sessionStorage.removeItem('athenaeum-scroll');
     if (savedScroll) scrollTo(0, savedScroll);
   }
+  addEventListener('pageshow', e => {
+    if (!e.persisted || !standalone || scrollY) return;
+    const savedScroll = Number(sessionStorage.getItem('athenaeum-scroll') || 0);
+    if (!savedScroll) return;
+    sessionStorage.removeItem('athenaeum-scroll');
+    scrollTo(0, savedScroll);
+  });
 </script>
 {% endif %}
 {% endblock %}
