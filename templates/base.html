@@ -61,7 +61,7 @@
     <a href="/stats" {% if path is startswith('/stats') or path is startswith('/calendar') %}aria-current="page"{% endif %}>Stats</a>
     <a href="/tbr" {% if path is startswith('/tbr') %}aria-current="page"{% endif %}>To read</a>
     <a href="/vocabulary" {% if path is startswith('/vocabulary') %}aria-current="page"{% endif %}>Words</a>
-    <a href="/chat" {% if path is startswith('/chat') %}aria-current="page"{% endif %}>Chat</a>
+    {% if ai %}<a href="/chat" {% if path is startswith('/chat') %}aria-current="page"{% endif %}>Chat</a>{% endif %}
   </nav>
   <div class="end">
     <button class="iconbtn" type="button" id="palette-open" title="Search or jump to (⌘K)" aria-label="Search or jump to" aria-haspopup="dialog" aria-expanded="false" aria-controls="palette">
@@ -199,7 +199,7 @@
       { key: 'go-calendar', section: 'goto', icon: 'i-calendar', title: 'Calendar', hint: '/calendar', keywords: 'days heatmap year reading', run: () => go('/calendar') },
       { key: 'go-tbr', section: 'goto', icon: 'i-book', title: 'To read', hint: '/tbr', keywords: 'wishlist queue next', run: () => go('/tbr') },
       { key: 'go-words', section: 'goto', icon: 'i-words', title: 'Vocabulary', hint: '/vocabulary', keywords: 'words study flashcards dictionary learn', run: () => go('/vocabulary') },
-      { key: 'go-chat', section: 'goto', icon: 'i-chat', title: 'Chat', hint: '/chat', keywords: 'ai ask question data sql', run: () => go('/chat') },
+      {% if ai %}{ key: 'go-chat', section: 'goto', icon: 'i-chat', title: 'Chat', hint: '/chat', keywords: 'ai ask question data sql', run: () => go('/chat') },{% endif %}
       { key: 'add-book', section: 'action', icon: 'i-plus', title: 'Add book', keywords: 'new create manual isbn', run: () => (can('add-card') ? openPanel('add-card') : go('/?panel=add')) },
       { key: 'import', section: 'action', icon: 'i-upload', title: 'Import KOReader', keywords: 'sync statistics sqlite upload', run: () => (can('import-card') ? openPanel('import-card') : go('/?panel=import')) },
       { key: 'download', section: 'action', icon: 'i-download', title: 'Download database', hint: 'sqlite', keywords: 'backup export data', run: () => go('/db/download') },

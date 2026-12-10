@@ -114,6 +114,20 @@ async fn chat_runs_model_sql_and_keeps_the_thread() {
     }
     let router = app::router();
 
+    let page = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/chat")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let page = String::from_utf8_lossy(&page.into_body().collect().await.unwrap().to_bytes()).to_string();
+    assert!(page.contains("href=\"/chat\""), "nav shows chat once the three vars are set");
+    assert!(!page.contains("AI endpoint is not configured"));
+
     let first = ask(&router, json!({ "q": FIRST })).await;
     assert!(first["error"].is_null(), "{first}");
     assert_eq!(first["answer"], "Your highest rated book is Piranesi.");

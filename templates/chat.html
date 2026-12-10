@@ -56,11 +56,11 @@
 <h1 class="sr-only">Chat</h1>
 
 <div class="chat" id="chat" data-empty>
-  {% if not configured %}
+  {% if not ai %}
   <div class="empty" style="margin-bottom:18px">
-    The AI endpoint is not configured. Set <code>ATHENAEUM_AI_URL</code> (any OpenAI-compatible
-    <code>/chat/completions</code> URL) and <code>ATHENAEUM_AI_MODEL</code>, plus
-    <code>ATHENAEUM_AI_API_KEY</code> if the endpoint needs one, then restart.
+    Set <code>ATHENAEUM_AI_URL</code> (any OpenAI-compatible <code>/chat/completions</code> URL),
+    <code>ATHENAEUM_AI_MODEL</code> and <code>ATHENAEUM_AI_API_KEY</code>, then restart. The Chat
+    entry stays out of the navigation until all three are set.
   </div>
   {% endif %}
 
@@ -70,7 +70,7 @@
 
   <form class="composer" id="chat-form">
     <label class="sr-only" for="chat-input">Question</label>
-    <textarea id="chat-input" rows="1" maxlength="500" autocomplete="off" enterkeyhint="send"></textarea>
+    <textarea id="chat-input" autofocus rows="1" maxlength="500" autocomplete="off" enterkeyhint="send"></textarea>
     <button class="composer-send" id="chat-send" type="submit" aria-label="Send">
       <svg class="icon icon-sm" aria-hidden="true"><use href="#i-arrow-right"/></svg>
     </button>

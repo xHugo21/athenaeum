@@ -719,6 +719,9 @@ async fn chat_page_shows_setup_hint_and_validates_questions() {
     assert!(body.contains("ATHENAEUM_AI_URL"));
     assert!(body.contains("id=\"chat-log\""));
 
+    let (_, _, library) = send(&router, get("/")).await;
+    assert!(!library.contains("href=\"/chat\""), "nav hides chat until the three vars are set");
+
     let (status, _, body) = send(&router, post_json("/chat", &json!({"q": "which author do I read the most?"}), None)).await;
     assert_eq!(status, StatusCode::OK);
     assert!(body.contains("not configured"), "{body}");

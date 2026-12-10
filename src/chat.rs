@@ -36,7 +36,6 @@ pub async fn page(State(state): State<AppState>, uri: Uri, headers: HeaderMap) -
         "session": session_active(&headers),
         "static_v": config::static_v(),
         "request": request_ctx(&uri),
-        "configured": configured(),
     });
     Html(templates::render(&state.env, "chat.html", context))
 }
@@ -46,8 +45,8 @@ pub async fn ask(Json(request): Json<AskRequest>) -> Json<Value> {
     if question.is_empty() {
         return Json(json!({ "error": "Ask something first." }));
     }
-    if !configured() {
-        return Json(json!({ "error": "The AI endpoint is not configured. Set ATHENAEUM_AI_URL and ATHENAEUM_AI_MODEL, then restart." }));
+    if !config::ai_enabled() {
+        return Json(json!({ "error": "The AI endpoint is not configured. Set ATHENAEUM_AI_URL, ATHENAEUM_AI_MODEL and ATHENAEUM_AI_API_KEY, then restart." }));
     }
     let turns: Vec<&Turn> = request.turns.iter().rev().take(MAX_TURNS).collect::<Vec<_>>().into_iter().rev().collect();
 
@@ -94,10 +93,6 @@ pub async fn ask(Json(request): Json<AskRequest>) -> Json<Value> {
 
 fn clip(text: &str, max: usize) -> String {
     text.chars().take(max).collect()
-}
-
-fn configured() -> bool {
-    !config::ai_url().is_empty() && !config::ai_model().is_empty()
 }
 
 pub fn extract_sql(text: &str) -> String {
