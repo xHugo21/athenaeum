@@ -52,13 +52,15 @@
       results.append(table(data.columns, rows));
       if (rows.length === 100) results.append(el('p', 'msg-capped', 'Showing the first 100 rows.'));
       wrap.append(results);
-      if (data.sql) {
-        const sql = el('details', 'msg-sql');
-        sql.append(el('summary', null, 'SQL'), el('pre', null, data.sql));
-        wrap.append(sql);
-      }
     }
     return wrap;
+  };
+
+  const sqlBlock = sql => {
+    if (!sql) return null;
+    const details = el('details', 'msg-sql');
+    details.append(el('summary', null, 'SQL'), el('pre', null, sql));
+    return details;
   };
 
   const failure = text => {
@@ -99,6 +101,8 @@
       if (data.error) {
         log.append(failure(data.error));
       } else {
+        const query = sqlBlock(data.sql);
+        if (query) log.append(query);
         log.append(agent(data));
         turns.push({ q: question, sql: data.sql || '', answer: data.answer || '' });
       }

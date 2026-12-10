@@ -7,6 +7,8 @@
   .chat[data-empty] { justify-content: center; }
   .chat-log { flex: 1; display: flex; flex-direction: column; gap: 22px; padding-bottom: 20px; }
   .chat-log:empty { display: none; }
+  .chat-intro { display: none; text-align: center; font-size: 26px; font-weight: 600; letter-spacing: -.02em; margin-bottom: 18px; }
+  .chat[data-empty] .chat-intro { display: block; }
   .msg { display: flex; flex-direction: column; gap: 10px; }
   .msg-text { font-size: 14px; line-height: 1.65; white-space: pre-wrap; }
   .msg.user { align-self: flex-end; max-width: 84%; background: var(--surface-2); border: 1px solid var(--line); border-radius: 16px; padding: 9px 14px; }
@@ -31,7 +33,6 @@
     background: var(--surface); border: 1px solid var(--line-2); border-radius: 16px;
     padding: 6px 6px 6px 14px; box-shadow: var(--shadow-2);
   }
-  .composer:focus-within { border-color: var(--muted); }
   .composer textarea {
     flex: 1; height: 33px; min-height: 33px; border: 0; background: transparent; color: var(--text);
     font: inherit; font-size: 14px; line-height: 1.5; resize: none; max-height: 160px; padding: 6px 0;
@@ -46,6 +47,7 @@
   .composer-send:disabled { opacity: .45; cursor: default; }
   @media (max-width: 560px) {
     main { padding-bottom: 10px; }
+    .chat-intro { font-size: 22px; }
     .composer { bottom: 10px; }
     .msg.user { max-width: 92%; }
   }
@@ -64,9 +66,11 @@
 
   <div class="chat-log" id="chat-log" aria-live="polite"></div>
 
+  <p class="chat-intro">Ask about your library</p>
+
   <form class="composer" id="chat-form">
     <label class="sr-only" for="chat-input">Question</label>
-    <textarea id="chat-input" rows="1" maxlength="500" placeholder="Ask about your library" autocomplete="off" enterkeyhint="send"></textarea>
+    <textarea id="chat-input" rows="1" maxlength="500" autocomplete="off" enterkeyhint="send"></textarea>
     <button class="composer-send" id="chat-send" type="submit" aria-label="Send">
       <svg class="icon icon-sm" aria-hidden="true"><use href="#i-arrow-right"/></svg>
     </button>
