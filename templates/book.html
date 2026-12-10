@@ -365,8 +365,8 @@
     const el = document.getElementById('save-status');
     if (el) el.textContent = msg;
   };
-  const save = form => fetch(form.action, { method: 'POST', body: new FormData(form), redirect: 'manual' })
-    .then(() => announce('Saved'))
+  const save = form => fetch(form.action, { method: 'POST', body: new URLSearchParams(new FormData(form)), redirect: 'manual' })
+    .then(res => announce(res.type === 'opaqueredirect' || res.ok ? 'Saved' : 'Not saved'))
     .catch(() => form.submit());
 
   const copyText = async text => {
