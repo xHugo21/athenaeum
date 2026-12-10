@@ -42,6 +42,20 @@ cargo run --release
 
 Accessible through http://localhost:8000, or `ATHENAEUM_PORT=<port>` to move it.
 
+## Ask
+
+The **Ask** page answers questions about your library ("which author have I read the most?", "what's my longest reading streak?") by having a model write one SQLite query over your database. The query is validated (single `SELECT` or `WITH ... SELECT`) and executed with `PRAGMA query_only=ON`, so it cannot write, then a second call turns the rows into a short answer.
+
+Point it at any OpenAI-compatible chat completions endpoint:
+
+```sh
+ATHENAEUM_AI_URL=https://api.mistral.ai/v1/chat/completions
+ATHENAEUM_AI_MODEL=mistral-small-latest
+ATHENAEUM_AI_API_KEY=...   # optional, e.g. not needed for Ollama
+```
+
+The page shows a setup hint while `ATHENAEUM_AI_URL` or `ATHENAEUM_AI_MODEL` is unset. Queries are capped at 100 rows, and the generated SQL is shown under the results.
+
 Pages read only counts books with a print page or ISBN page count. Print page counts are fetched from Open Library when a book is added or its ISBN is edited. For books already in the database, set **Print pages** from the book's edit form; a manual value overrides the ISBN one, and clearing it falls back to the ISBN value when there is one.
 
 ## Docker
