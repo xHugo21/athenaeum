@@ -99,7 +99,7 @@ pub async fn ask(Json(request): Json<AskRequest>) -> Json<Value> {
 
 fn system_prompt() -> String {
     format!(
-        "You answer questions about the user's reading data. Call the query tool when you need numbers or rows; skip it when the answer is already here. Reply in the language of the question, in one or two short sentences, using only what you got back. Do not mention SQL. Timestamps are unix seconds, days are YYYY-MM-DD strings. Never recommend a book the user already has; prefer something from their tbr queue or something new. Schema:\n{SCHEMA}\nThe user's books:\n{}",
+        "You answer questions about the user's reading data. Call the query tool when you need numbers or rows; skip it when the answer is already here. Reply in the language of the question, in one or two short sentences, using only what you got back. Do not mention SQL. Timestamps are unix seconds, days are YYYY-MM-DD strings. When the user asks for recommendations, query `books` and `tbr` first and suggest nothing that is already in either list. Schema:\n{SCHEMA}\nThe user's books:\n{}",
         library()
     )
 }
