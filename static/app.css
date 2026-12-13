@@ -174,7 +174,7 @@
     position: relative;
     flex: 1; min-width: 0;
     grid-template-columns: repeat(4, 1fr); gap: 2px;
-    padding: 6px; border-radius: 22px;
+    padding: 6px; border-radius: 31px;
     border: 1px solid var(--glass-edge);
     background: var(--glass);
     -webkit-backdrop-filter: blur(22px) saturate(180%);
@@ -190,7 +190,7 @@
     position: relative;
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
     min-height: 46px; padding: 5px 2px 4px;
-    border: 0; border-radius: 17px; background: none;
+    border: 0; border-radius: 24px; background: none;
     color: var(--muted); font: inherit; font-size: 10px; font-weight: 500;
     letter-spacing: .015em; text-decoration: none; cursor: pointer;
     -webkit-tap-highlight-color: transparent;
@@ -205,7 +205,7 @@
     display: none;
     width: 58px; flex: 0 0 auto;
     place-items: center;
-    padding: 0; border-radius: 20px;
+    padding: 0; border-radius: 31px;
     border: 1px solid var(--glass-edge);
     background: var(--glass);
     -webkit-backdrop-filter: blur(22px) saturate(180%);
