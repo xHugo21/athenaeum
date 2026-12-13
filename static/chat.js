@@ -44,7 +44,6 @@
 
   const agent = data => {
     const wrap = el('div', 'msg agent');
-    if (data.answer) wrap.append(el('p', 'msg-text', data.answer));
     if (data.sql) {
       const rows = data.rows || [];
       const query = el('details', 'msg-sql');
@@ -55,6 +54,7 @@
       }
       wrap.append(query);
     }
+    if (data.answer) wrap.append(el('p', 'msg-text', data.answer));
     return wrap;
   };
 
