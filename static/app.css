@@ -167,9 +167,7 @@
     gap: 8px;
     transform-origin: 50% 100%;
     will-change: transform;
-    transition: transform .22s cubic-bezier(.2, .8, .3, 1);
   }
-  .dock.is-compact { transform: scale(.85); }
   .bottombar, .dock-search {
     display: none;
     position: relative;

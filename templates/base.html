@@ -477,7 +477,21 @@
   (() => {
     const dock = document.querySelector('.dock');
     const clamp = y => Math.min(Math.max(0, y), Math.max(0, document.documentElement.scrollHeight - innerHeight));
-    let lastY = clamp(scrollY), compact = false;
+    const still = matchMedia('(prefers-reduced-motion: reduce)');
+    let lastY = clamp(scrollY), compact = false, scale = 1, frame = 0;
+    const paint = () => { dock.style.transform = scale === 1 ? '' : `scale(${scale})`; };
+    const shrink = to => {
+      cancelAnimationFrame(frame);
+      if (still.matches) { scale = to; paint(); return; }
+      const from = scale, start = performance.now();
+      const step = now => {
+        const t = Math.min(1, Math.max(0, (now - start) / 220));
+        scale = from + (to - from) * (1 - (1 - t) ** 3);
+        paint();
+        if (t < 1) frame = requestAnimationFrame(step);
+      };
+      frame = requestAnimationFrame(step);
+    };
     addEventListener('scroll', () => {
       const y = clamp(scrollY);
       const dy = y - lastY;
@@ -486,7 +500,7 @@
       const next = dy > 0 && y > 120;
       if (next === compact) return;
       compact = next;
-      dock.classList.toggle('is-compact', compact);
+      shrink(compact ? .85 : 1);
     }, { passive: true });
   })();
 </script>
