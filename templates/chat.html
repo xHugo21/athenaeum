@@ -2,7 +2,7 @@
 {% block title %}Chat · athenaeum{% endblock %}
 {% block content %}
 <style>
-  main { display: flex; flex-direction: column; }
+  main { display: flex; flex-direction: column; padding-bottom: 16px; }
   html { scroll-padding-bottom: 68px; }
   .chat { display: flex; flex: 1; flex-direction: column; max-width: 720px; margin: 0 auto; width: 100%; }
   .chat[data-empty] { justify-content: center; padding-bottom: 66px; }
@@ -48,8 +48,9 @@
     background: var(--accent-strong); color: var(--on-accent); cursor: pointer;
   }
   .composer-send:disabled { opacity: .45; cursor: default; }
-  @media (max-width: 560px) {
+  @media (max-width: 640px) {
     .chat[data-empty] { padding-bottom: 0; }
+    main { padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)); }
     .chat-intro { font-size: 22px; }
     .composer { bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
     html { scroll-padding-bottom: calc(136px + env(safe-area-inset-bottom, 0px)); }
