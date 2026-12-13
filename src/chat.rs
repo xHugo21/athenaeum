@@ -11,7 +11,9 @@ use crate::db::{self, SCHEMA};
 use crate::templates;
 
 const MAX_ROWS: usize = 100;
+const MAX_PROMPT_ROWS: usize = 30;
 const MAX_TURNS: usize = 6;
+const MAX_STEPS: usize = 4;
 
 #[derive(Deserialize)]
 pub struct AskRequest {
@@ -25,8 +27,6 @@ pub struct AskRequest {
 struct Turn {
     #[serde(default)]
     q: String,
-    #[serde(default)]
-    sql: String,
     #[serde(default)]
     answer: String,
 }
@@ -50,39 +50,45 @@ pub async fn ask(Json(request): Json<AskRequest>) -> Json<Value> {
     }
     let turns: Vec<&Turn> = request.turns.iter().rev().take(MAX_TURNS).collect::<Vec<_>>().into_iter().rev().collect();
 
-    let mut messages = vec![json!({"role": "system", "content": format!("You turn questions about a reading tracker into one SQLite query. Return only the query: a single SELECT (or WITH ... SELECT), no markdown, no explanation, no semicolon. Timestamps are unix seconds, days are YYYY-MM-DD strings. Schema:\n{SCHEMA}")})];
+    let mut messages = vec![json!({"role": "system", "content": system_prompt()})];
     for turn in &turns {
-        if !turn.q.is_empty() {
+        if !turn.q.is_empty() && !turn.answer.is_empty() {
             messages.push(json!({"role": "user", "content": clip(&turn.q, 300)}));
-        }
-        if !turn.sql.is_empty() {
-            messages.push(json!({"role": "assistant", "content": clip(&turn.sql, 600)}));
+            messages.push(json!({"role": "assistant", "content": clip(&turn.answer, 500)}));
         }
     }
     messages.push(json!({"role": "user", "content": question}));
-    let reply = match chat(messages).await {
-        Ok(reply) => reply,
-        Err(error) => return Json(json!({ "error": error })),
-    };
-    let sql = extract_sql(&reply);
-    if !is_safe_select(&sql) {
-        return Json(json!({ "error": "The AI did not return a query I am allowed to run." }));
-    }
-    let (columns, rows) = match run_query(&sql) {
-        Ok(result) => result,
-        Err(error) => return Json(json!({ "error": format!("The query failed: {error}") })),
-    };
 
-    let mut prose = vec![json!({"role": "system", "content": format!("You answer questions about the user's reading data. Answer in the language of the question, in one or two short sentences, using only the rows provided. Do not mention SQL. The user's books (never recommend a book from this list; prefer their tbr queue or something new):\n{}", library())})];
-    for turn in &turns {
-        if !turn.q.is_empty() && !turn.answer.is_empty() {
-            prose.push(json!({"role": "user", "content": clip(&turn.q, 300)}));
-            prose.push(json!({"role": "assistant", "content": clip(&turn.answer, 500)}));
+    let mut answer = None;
+    let mut ran = None;
+    for _ in 0..MAX_STEPS {
+        let message = match chat(&messages).await {
+            Ok(message) => message,
+            Err(error) => return Json(json!({ "error": error })),
+        };
+        let calls = message["tool_calls"].as_array().cloned().unwrap_or_default();
+        let content = message["content"].as_str().unwrap_or_default().trim().to_string();
+        if calls.is_empty() {
+            answer = (!content.is_empty()).then_some(content);
+            break;
+        }
+        messages.push(json!({"role": "assistant", "content": message["content"], "tool_calls": calls}));
+        for call in &calls {
+            let (payload, query) = run_tool(call);
+            if query.is_some() {
+                ran = query;
+            }
+            messages.push(json!({"role": "tool", "tool_call_id": call["id"], "content": payload}));
         }
     }
-    prose.push(json!({"role": "user", "content": format!("{question}\n\nRows:\n{}", Value::Array(prompt_rows(&rows)))}));
-    let answer = chat(prose).await.ok();
 
+    let Some(answer) = answer else {
+        return Json(json!({ "error": "The AI ran out of queries without answering. Try asking something narrower." }));
+    };
+    let (sql, columns, rows) = match ran {
+        Some((sql, columns, rows)) => (json!(sql), json!(columns), json!(rows)),
+        None => (Value::Null, json!([]), json!([])),
+    };
     Json(json!({
         "answer": answer,
         "sql": sql,
@@ -91,23 +97,69 @@ pub async fn ask(Json(request): Json<AskRequest>) -> Json<Value> {
     }))
 }
 
-fn clip(text: &str, max: usize) -> String {
-    text.chars().take(max).collect()
+fn system_prompt() -> String {
+    format!(
+        "You answer questions about the user's reading data. Call the query tool when you need numbers or rows; skip it when the answer is already here. Reply in the language of the question, in one or two short sentences, using only what you got back. Do not mention SQL. Timestamps are unix seconds, days are YYYY-MM-DD strings. Never recommend a book the user already has; prefer something from their tbr queue or something new. Schema:\n{SCHEMA}\nThe user's books:\n{}",
+        library()
+    )
 }
 
-pub fn extract_sql(text: &str) -> String {
-    let body = match text.split_once("```") {
-        Some((_, rest)) => rest.split("```").next().unwrap_or(rest),
-        None => text,
-    };
-    let mut sql = body.trim().to_string();
-    let lower = sql.to_ascii_lowercase();
-    if let Some(rest) = lower.strip_prefix("sql") {
-        if rest.starts_with('\n') || rest.starts_with('\r') {
-            sql = sql[3..].trim().to_string();
+fn tools() -> Value {
+    json!([{
+        "type": "function",
+        "function": {
+            "name": "query",
+            "description": "Run one read-only SQLite query against the reading tracker and get its rows back.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "sql": { "type": "string", "description": "A single SELECT (or WITH ... SELECT) statement, no semicolon." }
+                },
+                "required": ["sql"]
+            }
         }
+    }])
+}
+
+fn run_tool(call: &Value) -> (String, Option<(String, Vec<String>, Vec<Vec<Value>>)>) {
+    let arguments = match &call["function"]["arguments"] {
+        Value::String(text) => serde_json::from_str(text).unwrap_or(Value::Null),
+        arguments => arguments.clone(),
+    };
+    let sql = arguments["sql"].as_str().unwrap_or_default().trim().to_string();
+    if !is_safe_select(&sql) {
+        return (json!({"error": "Not runnable here. Pass one SELECT (or WITH ... SELECT) statement, without a semicolon."}).to_string(), None);
     }
-    sql.trim_end_matches(';').trim().to_string()
+    match run_query(&sql) {
+        Ok((columns, rows)) => (tool_payload(&columns, &rows).to_string(), Some((sql, columns, rows))),
+        Err(error) => (json!({ "error": error.to_string() }).to_string(), None),
+    }
+}
+
+fn tool_payload(columns: &[String], rows: &[Vec<Value>]) -> Value {
+    let shown: Vec<Value> = rows
+        .iter()
+        .take(MAX_PROMPT_ROWS)
+        .map(|row| json!(row.iter().map(cell).collect::<Vec<_>>()))
+        .collect();
+    let mut payload = json!({ "columns": columns, "rows": shown });
+    if rows.len() >= MAX_ROWS {
+        payload["note"] = json!("only the first 100 rows came back; aggregate in SQL for totals");
+    } else if rows.len() > MAX_PROMPT_ROWS {
+        payload["note"] = json!(format!("only {MAX_PROMPT_ROWS} of {} rows are shown", rows.len()));
+    }
+    payload
+}
+
+fn cell(value: &Value) -> Value {
+    match value.as_str() {
+        Some(text) if text.chars().count() > 200 => json!(format!("{}…", clip(text, 200))),
+        _ => value.clone(),
+    }
+}
+
+fn clip(text: &str, max: usize) -> String {
+    text.chars().take(max).collect()
 }
 
 pub fn is_safe_select(sql: &str) -> bool {
@@ -172,32 +224,14 @@ pub fn library() -> String {
     lines.join("\n")
 }
 
-fn prompt_rows(rows: &[Vec<Value>]) -> Vec<Value> {
-    rows.iter()
-        .take(30)
-        .map(|row| {
-            Value::Array(
-                row.iter()
-                    .map(|value| match value.as_str() {
-                        Some(text) if text.chars().count() > 200 => {
-                            json!(text.chars().take(200).collect::<String>())
-                        }
-                        _ => value.clone(),
-                    })
-                    .collect(),
-            )
-        })
-        .collect()
-}
-
-async fn chat(messages: Vec<Value>) -> Result<String, String> {
+async fn chat(messages: &[Value]) -> Result<Value, String> {
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(60))
         .build()
         .map_err(|error| format!("The AI endpoint is unreachable: {error}"))?;
     let mut request = client
         .post(crate::api::upstream(&config::ai_url()))
-        .json(&json!({"model": config::ai_model(), "messages": messages}));
+        .json(&json!({"model": config::ai_model(), "messages": messages, "tools": tools()}));
     let key = config::ai_api_key();
     if !key.is_empty() {
         request = request.bearer_auth(key);
@@ -221,8 +255,7 @@ async fn chat(messages: Vec<Value>) -> Result<String, String> {
             .unwrap_or_else(|| body.to_string());
         return Err(format!("The AI endpoint returned {status}: {message}"));
     }
-    body.pointer("/choices/0/message/content")
-        .and_then(Value::as_str)
-        .map(str::to_string)
+    body.pointer("/choices/0/message")
+        .cloned()
         .ok_or_else(|| "The AI response did not contain an answer.".to_string())
 }

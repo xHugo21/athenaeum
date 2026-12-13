@@ -104,7 +104,7 @@
         const query = sqlBlock(data.sql);
         if (query) log.append(query);
         log.append(agent(data));
-        turns.push({ q: question, sql: data.sql || '', answer: data.answer || '' });
+        turns.push({ q: question, answer: data.answer || '' });
       }
     } catch {
       wait.remove();

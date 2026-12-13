@@ -1,13 +1,5 @@
-use athenaeum::chat::{extract_sql, is_safe_select, run_query};
+use athenaeum::chat::{is_safe_select, run_query};
 use athenaeum::db;
-
-#[test]
-fn extract_sql_strips_fences_language_tags_and_semicolons() {
-    assert_eq!(extract_sql("```sql\nSELECT 1\n```"), "SELECT 1");
-    assert_eq!(extract_sql("```\nSELECT 1\n```"), "SELECT 1");
-    assert_eq!(extract_sql("SELECT 1;"), "SELECT 1");
-    assert_eq!(extract_sql("  SELECT 1  "), "SELECT 1");
-}
 
 #[test]
 fn only_a_single_select_or_with_is_allowed() {

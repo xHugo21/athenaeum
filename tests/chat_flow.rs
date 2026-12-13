@@ -10,6 +10,61 @@ use athenaeum::{app, db, lifespan};
 
 const FIRST: &str = "which book did I rate highest";
 const SECOND: &str = "and how many pages";
+const BROKEN: &str = "give me the rating in a column that does not exist";
+const CHATTY: &str = "hello there";
+const ANSWER: &str = "Your highest rated book is Piranesi.";
+const GREETING: &str = "Hello. Ask me about your library.";
+const GOOD_SQL: &str = "SELECT title, rating FROM books ORDER BY rating DESC";
+
+fn tool_call(sql: &str) -> Value {
+    json!({
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [{
+            "id": "call_1",
+            "type": "function",
+            "function": { "name": "query", "arguments": json!({ "sql": sql }).to_string() }
+        }]
+    })
+}
+
+fn reply(body: &str) -> Option<Value> {
+    let parsed: Value = serde_json::from_str(body).ok()?;
+    if !parsed["tools"].as_array()?.iter().any(|tool| tool["function"]["name"].as_str() == Some("query")) {
+        return None;
+    }
+    let messages = parsed["messages"].as_array()?;
+    let said = messages
+        .iter()
+        .filter_map(|message| message["content"].as_str())
+        .collect::<Vec<_>>()
+        .join("\n");
+    if said.contains(SECOND) && !(said.contains(FIRST) && said.contains(ANSWER)) {
+        return None;
+    }
+    let last = messages.last()?;
+    if last["role"].as_str() == Some("tool") {
+        let payload = last["content"].as_str().unwrap_or_default();
+        return Some(if payload.contains("\"error\"") {
+            tool_call(GOOD_SQL)
+        } else {
+            json!({ "role": "assistant", "content": ANSWER })
+        });
+    }
+    let question = messages
+        .iter()
+        .rev()
+        .find(|message| message["role"].as_str() == Some("user"))
+        .and_then(|message| message["content"].as_str())
+        .unwrap_or_default();
+    if question == BROKEN {
+        return Some(tool_call("SELECT nope FROM books"));
+    }
+    if question == CHATTY {
+        return Some(json!({ "role": "assistant", "content": GREETING }));
+    }
+    Some(tool_call(GOOD_SQL))
+}
 
 async fn spawn_ai() -> String {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -43,24 +98,12 @@ async fn spawn_ai() -> String {
                 let text = String::from_utf8_lossy(&buf).to_string();
                 let headers_ok = text[..body_start].to_ascii_lowercase().contains("authorization: bearer key123");
                 let body = text[body_start..].to_string();
-                let reply = if !headers_ok {
-                    None
-                } else if body.contains("Return only the query") {
-                    let carries_history = !body.contains("and how many pages") || body.contains(FIRST);
-                    carries_history.then_some("SELECT title, rating FROM books ORDER BY rating DESC")
-                } else if body.contains("Piranesi — Susanna Clarke (finished)") {
-                    Some("Your highest rated book is Piranesi.")
-                } else {
-                    None
-                };
-                let Some(content) = reply else {
+                let message = if headers_ok { reply(&body) } else { None };
+                let Some(message) = message else {
                     socket.write_all(b"HTTP/1.1 500 Internal Server Error\r\ncontent-length: 0\r\nconnection: close\r\n\r\n").await.ok();
                     return;
                 };
-                let json = format!(
-                    "{{\"choices\":[{{\"message\":{{\"role\":\"assistant\",\"content\":{}}}}}]}}",
-                    serde_json::json!(content)
-                );
+                let json = json!({ "choices": [{ "message": message }] }).to_string();
                 let response = format!(
                     "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{}",
                     json.len(),
@@ -92,7 +135,7 @@ async fn ask(router: &axum::Router, body: Value) -> Value {
 }
 
 #[tokio::test]
-async fn chat_runs_model_sql_and_keeps_the_thread() {
+async fn chat_queries_through_a_tool_and_keeps_the_thread() {
     let base = spawn_ai().await;
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("athenaeum.db");
@@ -130,19 +173,30 @@ async fn chat_runs_model_sql_and_keeps_the_thread() {
 
     let first = ask(&router, json!({ "q": FIRST })).await;
     assert!(first["error"].is_null(), "{first}");
-    assert_eq!(first["answer"], "Your highest rated book is Piranesi.");
-    assert_eq!(first["sql"], "SELECT title, rating FROM books ORDER BY rating DESC");
+    assert_eq!(first["answer"], ANSWER);
+    assert_eq!(first["sql"], GOOD_SQL);
     assert_eq!(first["columns"], json!(["title", "rating"]));
     assert_eq!(first["rows"], json!([["Piranesi", 4.5]]));
+
+    let fixed = ask(&router, json!({ "q": BROKEN })).await;
+    assert!(fixed["error"].is_null(), "{fixed}");
+    assert_eq!(fixed["answer"], ANSWER);
+    assert_eq!(fixed["sql"], GOOD_SQL, "the model retries after the query error comes back");
+
+    let chatty = ask(&router, json!({ "q": CHATTY })).await;
+    assert!(chatty["error"].is_null(), "{chatty}");
+    assert_eq!(chatty["answer"], GREETING);
+    assert!(chatty["sql"].is_null(), "no query when the model answers directly");
+    assert_eq!(chatty["columns"], json!([]));
 
     let second = ask(
         &router,
         json!({
             "q": SECOND,
-            "turns": [{ "q": FIRST, "sql": first["sql"], "answer": first["answer"] }],
+            "turns": [{ "q": FIRST, "answer": first["answer"] }],
         }),
     )
     .await;
     assert!(second["error"].is_null(), "{second}");
-    assert_eq!(second["answer"], "Your highest rated book is Piranesi.");
+    assert_eq!(second["answer"], ANSWER);
 }
