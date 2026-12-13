@@ -454,5 +454,21 @@
   });
 </script>
 {% block scripts %}{% endblock %}
+<script>
+  (() => {
+    const bar = document.querySelector('.bottombar');
+    let lastY = scrollY, compact = false;
+    addEventListener('scroll', () => {
+      const y = Math.max(0, scrollY);
+      const dy = y - lastY;
+      if (Math.abs(dy) < 10) return;
+      lastY = y;
+      const next = dy > 0 && y > 120;
+      if (next === compact) return;
+      compact = next;
+      bar.classList.toggle('is-compact', compact);
+    }, { passive: true });
+  })();
+</script>
 </body>
 </html>
