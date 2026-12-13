@@ -80,7 +80,6 @@
   const settle = () => {
     busy = false;
     send.disabled = false;
-    input.focus();
     bottom();
   };
 
@@ -118,6 +117,7 @@
     if (!question || busy) return;
     input.value = '';
     input.style.height = 'auto';
+    input.blur();
     ask(question);
   };
 
