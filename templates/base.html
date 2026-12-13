@@ -103,10 +103,17 @@
       <svg class="icon" aria-hidden="true"><use href="#i-book"/></svg>
       <span>To read</span>
     </a>
+    {% if ai %}
+    <a class="tab" href="/chat" {% if path is startswith('/chat') %}aria-current="page"{% endif %}>
+      <svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg>
+      <span>Chat</span>
+    </a>
+    {% else %}
     <a class="tab" href="/vocabulary" {% if path is startswith('/vocabulary') %}aria-current="page"{% endif %}>
       <svg class="icon" aria-hidden="true"><use href="#i-words"/></svg>
       <span>Words</span>
     </a>
+    {% endif %}
   </nav>
   <button class="dock-search" type="button" data-palette-open aria-label="Search or jump to" aria-haspopup="dialog" aria-expanded="false" aria-controls="palette">
     <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
