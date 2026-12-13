@@ -769,7 +769,7 @@
     let url = '';
     const sheet = overlay.querySelector('.story-sheet');
     const setBackground = inert => {
-      for (const el of [document.querySelector('.skip'), ...document.querySelectorAll('.topbar, .bottombar'), ...document.querySelector('main').children]) {
+      for (const el of [document.querySelector('.skip'), ...document.querySelectorAll('.topbar, .dock'), ...document.querySelector('main').children]) {
         if (el && el !== overlay) el.inert = inert;
       }
     };

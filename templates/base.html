@@ -79,28 +79,29 @@
   </div>
 </header>
 
-<nav class="bottombar" aria-label="Sections">
-  <a class="tab" href="/{% if b is defined %}?from={{ b['id'] }}{% endif %}" {% if path == '/' or path is startswith('/books/') %}aria-current="page"{% endif %}>
-    <svg class="icon" aria-hidden="true"><use href="#i-grid"/></svg>
-    <span>Library</span>
-  </a>
-  <a class="tab" href="/stats" {% if path is startswith('/stats') or path is startswith('/calendar') %}aria-current="page"{% endif %}>
-    <svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg>
-    <span>Stats</span>
-  </a>
-  <a class="tab" href="/tbr" {% if path is startswith('/tbr') %}aria-current="page"{% endif %}>
-    <svg class="icon" aria-hidden="true"><use href="#i-book"/></svg>
-    <span>To read</span>
-  </a>
-  <a class="tab" href="/vocabulary" {% if path is startswith('/vocabulary') %}aria-current="page"{% endif %}>
-    <svg class="icon" aria-hidden="true"><use href="#i-words"/></svg>
-    <span>Words</span>
-  </a>
-  <button class="tab" type="button" data-palette-open aria-label="Search or jump to" aria-haspopup="dialog" aria-expanded="false" aria-controls="palette">
+<div class="dock">
+  <nav class="bottombar" aria-label="Sections">
+    <a class="tab" href="/{% if b is defined %}?from={{ b['id'] }}{% endif %}" {% if path == '/' or path is startswith('/books/') %}aria-current="page"{% endif %}>
+      <svg class="icon" aria-hidden="true"><use href="#i-grid"/></svg>
+      <span>Library</span>
+    </a>
+    <a class="tab" href="/stats" {% if path is startswith('/stats') or path is startswith('/calendar') %}aria-current="page"{% endif %}>
+      <svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg>
+      <span>Stats</span>
+    </a>
+    <a class="tab" href="/tbr" {% if path is startswith('/tbr') %}aria-current="page"{% endif %}>
+      <svg class="icon" aria-hidden="true"><use href="#i-book"/></svg>
+      <span>To read</span>
+    </a>
+    <a class="tab" href="/vocabulary" {% if path is startswith('/vocabulary') %}aria-current="page"{% endif %}>
+      <svg class="icon" aria-hidden="true"><use href="#i-words"/></svg>
+      <span>Words</span>
+    </a>
+  </nav>
+  <button class="dock-search" type="button" data-palette-open aria-label="Search or jump to" aria-haspopup="dialog" aria-expanded="false" aria-controls="palette">
     <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
-    <span>Search</span>
   </button>
-</nav>
+</div>
 
 <main id="content" tabindex="-1">
   {% block content %}{% endblock %}
@@ -206,7 +207,7 @@
       el.title = `Search or jump to (${mac ? '⌘K' : 'Ctrl K'})`;
       el.setAttribute('aria-keyshortcuts', mac ? 'Meta+K' : 'Control+K');
     }
-    const bars = [...document.querySelectorAll('.topbar, .bottombar')];
+    const bars = [...document.querySelectorAll('.topbar, .dock')];
     const shown = el => el.getClientRects().length > 0;
     const content = document.getElementById('content');
     const USAGE_KEY = 'athenaeum-palette-usage';
@@ -456,7 +457,7 @@
 {% block scripts %}{% endblock %}
 <script>
   (() => {
-    const bar = document.querySelector('.bottombar');
+    const dock = document.querySelector('.dock');
     let lastY = scrollY, compact = false;
     addEventListener('scroll', () => {
       const y = Math.max(0, scrollY);
@@ -466,7 +467,7 @@
       const next = dy > 0 && y > 120;
       if (next === compact) return;
       compact = next;
-      bar.classList.toggle('is-compact', compact);
+      dock.classList.toggle('is-compact', compact);
     }, { passive: true });
   })();
 </script>

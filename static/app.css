@@ -159,22 +159,28 @@
     html:not([data-theme]) #theme-toggle .theme-icon-moon { display: none; }
   }
 
-  .bottombar {
+  .dock {
     display: none;
     position: fixed; z-index: 40;
     left: 10px; right: 10px;
     bottom: calc(10px + env(safe-area-inset-bottom, 0px));
-    grid-template-columns: repeat(5, 1fr); gap: 2px;
+    gap: 8px;
+    transform-origin: 50% 100%;
+    transition: transform .22s cubic-bezier(.2, .8, .3, 1);
+  }
+  .dock.is-compact { transform: scale(.85); }
+  .bottombar {
+    display: none;
+    position: relative;
+    flex: 1; min-width: 0;
+    grid-template-columns: repeat(4, 1fr); gap: 2px;
     padding: 6px; border-radius: 22px;
     border: 1px solid var(--glass-edge);
     background: var(--glass);
     -webkit-backdrop-filter: blur(22px) saturate(180%);
     backdrop-filter: blur(22px) saturate(180%);
     box-shadow: 0 14px 34px -14px var(--glass-shadow), inset 0 1px 0 var(--glass-sheen);
-    transform-origin: 50% 100%;
-    transition: transform .22s cubic-bezier(.2, .8, .3, 1);
   }
-  .bottombar.is-compact { transform: scale(.85); }
   .bottombar::before {
     content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
     background: linear-gradient(to bottom, var(--glass-gloss), transparent 45%);
@@ -195,8 +201,25 @@
   .bottombar .tab:active { background: color-mix(in srgb, var(--text) 7%, transparent); }
   .bottombar .tab[aria-current="page"] { color: var(--accent-strong); background: var(--accent-soft); }
   .bottombar .tab[aria-current="page"] .icon { stroke-width: 1.9; }
+  .dock-search {
+    display: none;
+    width: 58px; flex: 0 0 auto;
+    place-items: center;
+    padding: 0; border-radius: 20px;
+    border: 1px solid var(--glass-edge);
+    background: var(--glass);
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
+    backdrop-filter: blur(22px) saturate(180%);
+    box-shadow: 0 14px 34px -14px var(--glass-shadow), inset 0 1px 0 var(--glass-sheen);
+    color: var(--text-2); cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: color .16s ease, background-color .16s ease;
+  }
+  .dock-search .icon { width: 22px; height: 22px; stroke-width: 1.8; }
+  .dock-search:hover { color: var(--text); }
+  .dock-search:active { background: color-mix(in srgb, var(--text) 7%, transparent); }
   @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    .bottombar { background: var(--surface); }
+    .bottombar, .dock-search { background: var(--surface); }
   }
 
   main { width: 100%; max-width: 1360px; margin: 0 auto; padding: 28px 20px 96px; flex: 1; }
@@ -433,7 +456,9 @@
     .star { width: 32px; height: 32px; }
     .star .icon { width: 32px; height: 32px; }
     .topbar { display: none; }
+    .dock { display: flex; }
     .bottombar { display: grid; view-transition-name: bottombar; }
+    .dock-search { display: grid; }
     main { padding: 20px 14px calc(88px + env(safe-area-inset-bottom, 0px)); }
     .page-head { align-items: flex-start; margin-bottom: 18px; }
     .page-head h1 { font-size: 20px; }
