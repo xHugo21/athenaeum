@@ -45,22 +45,17 @@
   const agent = data => {
     const wrap = el('div', 'msg agent');
     if (data.answer) wrap.append(el('p', 'msg-text', data.answer));
-    const rows = data.rows || [];
-    if (data.columns?.length) {
-      const results = el('details', 'msg-results');
-      results.append(el('summary', null, rows.length === 1 ? 'Show 1 row' : `Show ${rows.length} rows`));
-      results.append(table(data.columns, rows));
-      if (rows.length === 100) results.append(el('p', 'msg-capped', 'Showing the first 100 rows.'));
-      wrap.append(results);
+    if (data.sql) {
+      const rows = data.rows || [];
+      const query = el('details', 'msg-sql');
+      query.append(el('summary', null, 'SQL'), el('pre', null, data.sql));
+      if (data.columns?.length) {
+        query.append(table(data.columns, rows));
+        if (rows.length === 100) query.append(el('p', 'msg-capped', 'Showing the first 100 rows.'));
+      }
+      wrap.append(query);
     }
     return wrap;
-  };
-
-  const sqlBlock = sql => {
-    if (!sql) return null;
-    const details = el('details', 'msg-sql');
-    details.append(el('summary', null, 'SQL'), el('pre', null, sql));
-    return details;
   };
 
   const failure = text => {
@@ -101,8 +96,6 @@
       if (data.error) {
         log.append(failure(data.error));
       } else {
-        const query = sqlBlock(data.sql);
-        if (query) log.append(query);
         log.append(agent(data));
         turns.push({ q: question, answer: data.answer || '' });
       }
