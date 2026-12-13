@@ -32,7 +32,7 @@
   </div>
   <div class="actions">
     {% if studiable %}
-    <a class="btn btn-primary" href="/vocabulary/study"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-words"/></svg>Study</a>
+    <a class="btn btn-primary" href="/vocabulary/study"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-vocabulary"/></svg>Study</a>
     {% endif %}
     <nav class="seg" aria-label="Filter words">
       <a href="/vocabulary?show=pending{% if q %}&amp;q={{ q | urlencode }}{% endif %}" {% if show == 'pending' %}aria-current="page"{% endif %}>To learn<span class="num">{{ pending }}</span></a>

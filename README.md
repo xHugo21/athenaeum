@@ -84,7 +84,7 @@ Syncs books, reading stats, highlights, notes and bookmarks straight from the de
 2. Restart KOReader, then **Tools → Athenaeum → Set server URL and API key** and enter your athenaeum URL plus the key, if the server sets `ATHENAEUM_PLUGIN_TOKEN`.
 3. **Tools → Athenaeum → Synchronize data**.
 
-Words saved in KOReader's **Tools → Vocabulary builder** travel with the same sync: hold a word → **Add to vocabulary builder**, and it shows up under **Words** with the sentence around it, provided the builder's *context* setting is on. Words marked learned in athenaeum stay learned across syncs.
+Words saved in KOReader's **Tools → Vocabulary builder** travel with the same sync: hold a word → **Add to vocabulary builder**, and it shows up under **Vocabulary** with the sentence around it, provided the builder's *context* setting is on. Words marked learned in athenaeum stay learned across syncs.
 
 The two plugin endpoints stay open when `ATHENAEUM_PLUGIN_TOKEN` is unset, so an instance reachable from the internet is writable by anyone. Set it, and serve over HTTPS: the key travels in a header and the payload in the body.
 
