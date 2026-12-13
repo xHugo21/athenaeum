@@ -16,7 +16,10 @@
     return node;
   };
 
-  const bottom = () => scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' });
+  const bottom = () => {
+    const latest = log.lastElementChild;
+    if (latest) latest.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  };
 
   const table = (columns, rows, links) => {
     const wrap = el('div', 'msg-table');
