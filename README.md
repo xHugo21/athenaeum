@@ -28,7 +28,7 @@
 - **Share story** — turn a book's cover, rating and a highlight you pick into a shareable image. Rendered in the browser, nothing leaves the server.
 - **Statistics** — totals, current and best streak, best and longest day, 12-month reading, average time per weekday, time-of-day profile and top books, all time or any single year.
 - **Calendar** — per-day reading time and pages, broken down by book.
-- **AI Chat** — ask your library questions in plain language ("which author have I read the most?", "what's my longest reading streak?", "and how many pages?" as a follow-up) and get the answer with the query it ran, read-only and capped at 100 rows. **Opt-in only**: the page and its nav entry only appear once `ATHENAEUM_AI_URL`, `ATHENAEUM_AI_MODEL` and `ATHENAEUM_AI_API_KEY` point at an OpenAI-compatible chat completions endpoint.
+- **AI Chat** — ask your library questions in plain language ("which author have I read the most?", "what's my longest reading streak?", "and how many pages?" as a follow-up) and get the answer with the queries it ran, read-only and capped at 100 rows. **Opt-in only**: the page and its nav entry only appear once `ATHENAEUM_AI_URL`, `ATHENAEUM_AI_MODEL` and `ATHENAEUM_AI_API_KEY` point at an OpenAI-compatible chat completions endpoint.
 - **To-read list** — wishlist kept separate from the library.
 - **Labels** — tag books and browse the library by tag.
 - **Covers** — fetched from Open Library by ISBN, with Google Books as a fallback, or uploaded manually.

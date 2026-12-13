@@ -18,7 +18,7 @@
 
   const bottom = () => scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' });
 
-  const table = (columns, rows) => {
+  const table = (columns, rows, links) => {
     const wrap = el('div', 'msg-table');
     const grid = el('table');
     const head = el('thead');
@@ -26,9 +26,22 @@
     columns.forEach(column => headRow.append(el('th', null, column)));
     head.append(headRow);
     const body = el('tbody');
+    const idAt = columns.findIndex(column => links.includes(column));
+    const titleAt = columns.indexOf('title');
     rows.forEach(row => {
       const tr = el('tr');
-      row.forEach(cell => tr.append(el('td', null, cell === null ? '—' : String(cell))));
+      row.forEach((cell, index) => {
+        const td = el('td');
+        const linkAt = titleAt >= 0 ? titleAt : idAt;
+        if (idAt >= 0 && index === linkAt && cell !== null) {
+          const anchor = el('a', null, String(cell));
+          anchor.href = `/books/${row[idAt]}`;
+          td.append(anchor);
+        } else {
+          td.textContent = cell === null ? '—' : String(cell);
+        }
+        tr.append(td);
+      });
       body.append(tr);
     });
     grid.append(head, body);
@@ -49,16 +62,16 @@
 
   const agent = data => {
     const wrap = el('div', 'msg agent');
-    if (data.sql) {
-      const rows = data.rows || [];
+    (data.queries || []).forEach(entry => {
+      const rows = entry.rows || [];
       const query = el('details', 'msg-sql');
-      query.append(el('summary', null, 'SQL'), el('pre', null, data.sql));
-      if (data.columns?.length) {
-        query.append(table(data.columns, rows));
+      query.append(el('summary', null, 'SQL'), el('pre', null, entry.sql));
+      if (entry.columns?.length) {
+        query.append(table(entry.columns, rows, entry.links || []));
         if (rows.length === 100) query.append(el('p', 'msg-capped', 'Showing the first 100 rows.'));
       }
       wrap.append(query);
-    }
+    });
     if (data.answer) wrap.append(el('p', 'msg-text', data.answer));
     const tokens = spent(data.usage);
     if (tokens) wrap.append(tokens);

@@ -12,9 +12,12 @@ const FIRST: &str = "which book did I rate highest";
 const SECOND: &str = "and how many pages";
 const BROKEN: &str = "give me the rating in a column that does not exist";
 const CHATTY: &str = "hello there";
+const MULTI: &str = "what am I reading and what is next";
 const ANSWER: &str = "Your highest rated book is Piranesi.";
 const GREETING: &str = "Hello. Ask me about your library.";
 const GOOD_SQL: &str = "SELECT title, rating FROM books ORDER BY rating DESC";
+const BOOKS_SQL: &str = "SELECT id, title, rating FROM books";
+const TBR_SQL: &str = "SELECT id, title FROM tbr";
 
 fn tool_call(sql: &str) -> Value {
     json!({
@@ -42,26 +45,31 @@ fn reply(body: &str) -> Option<Value> {
     if said.contains(SECOND) && !(said.contains(FIRST) && said.contains(ANSWER)) {
         return None;
     }
-    let last = messages.last()?;
-    if last["role"].as_str() == Some("tool") {
-        let payload = last["content"].as_str().unwrap_or_default();
-        return Some(if payload.contains("\"error\"") {
-            tool_call(GOOD_SQL)
-        } else {
-            json!({ "role": "assistant", "content": ANSWER })
-        });
-    }
     let question = messages
         .iter()
         .rev()
         .find(|message| message["role"].as_str() == Some("user"))
         .and_then(|message| message["content"].as_str())
         .unwrap_or_default();
+    let last = messages.last()?;
+    if last["role"].as_str() == Some("tool") {
+        let payload = last["content"].as_str().unwrap_or_default();
+        if payload.contains("\"error\"") {
+            return Some(tool_call(GOOD_SQL));
+        }
+        if question == MULTI && payload.contains("rating") {
+            return Some(tool_call(TBR_SQL));
+        }
+        return Some(json!({ "role": "assistant", "content": ANSWER }));
+    }
     if question == BROKEN {
         return Some(tool_call("SELECT nope FROM books"));
     }
     if question == CHATTY {
         return Some(json!({ "role": "assistant", "content": GREETING }));
+    }
+    if question == MULTI {
+        return Some(tool_call(BOOKS_SQL));
     }
     Some(tool_call(GOOD_SQL))
 }
@@ -179,22 +187,30 @@ async fn chat_queries_through_a_tool_and_keeps_the_thread() {
     let first = ask(&router, json!({ "q": FIRST })).await;
     assert!(first["error"].is_null(), "{first}");
     assert_eq!(first["answer"], ANSWER);
-    assert_eq!(first["sql"], GOOD_SQL);
-    assert_eq!(first["columns"], json!(["title", "rating"]));
-    assert_eq!(first["rows"], json!([["Piranesi", 4.5]]));
+    assert_eq!(
+        first["queries"],
+        json!([{ "sql": GOOD_SQL, "columns": ["title", "rating"], "rows": [["Piranesi", 4.5]], "links": [] }])
+    );
     assert_eq!(first["usage"]["input"], 300, "two calls: the tool round and the answer");
     assert_eq!(first["usage"]["output"], 30);
 
     let fixed = ask(&router, json!({ "q": BROKEN })).await;
     assert!(fixed["error"].is_null(), "{fixed}");
     assert_eq!(fixed["answer"], ANSWER);
-    assert_eq!(fixed["sql"], GOOD_SQL, "the model retries after the query error comes back");
+    assert_eq!(fixed["queries"][0]["sql"], GOOD_SQL, "the model retries after the query error comes back");
+
+    let multi = ask(&router, json!({ "q": MULTI })).await;
+    assert!(multi["error"].is_null(), "{multi}");
+    assert_eq!(multi["queries"].as_array().unwrap().len(), 2, "every query it ran, not just the last");
+    assert_eq!(multi["queries"][0]["sql"], BOOKS_SQL);
+    assert_eq!(multi["queries"][0]["links"], json!(["id"]), "books rows link to the book page");
+    assert_eq!(multi["queries"][1]["sql"], TBR_SQL);
+    assert_eq!(multi["queries"][1]["links"], json!([]), "a tbr id is not a book id");
 
     let chatty = ask(&router, json!({ "q": CHATTY })).await;
     assert!(chatty["error"].is_null(), "{chatty}");
     assert_eq!(chatty["answer"], GREETING);
-    assert!(chatty["sql"].is_null(), "no query when the model answers directly");
-    assert_eq!(chatty["columns"], json!([]));
+    assert_eq!(chatty["queries"], json!([]), "no query when the model answers directly");
     assert_eq!(chatty["usage"]["input"], 200, "one call, no tool round");
 
     let second = ask(

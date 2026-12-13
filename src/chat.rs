@@ -60,7 +60,7 @@ pub async fn ask(Json(request): Json<AskRequest>) -> Json<Value> {
     messages.push(json!({"role": "user", "content": question}));
 
     let mut answer = None;
-    let mut ran = None;
+    let mut queries: Vec<(String, Vec<String>, Vec<Vec<Value>>)> = Vec::new();
     let mut input = 0;
     let mut output = 0;
     for _ in 0..MAX_STEPS {
@@ -79,8 +79,10 @@ pub async fn ask(Json(request): Json<AskRequest>) -> Json<Value> {
         messages.push(json!({"role": "assistant", "content": message["content"], "tool_calls": calls}));
         for call in &calls {
             let (payload, query) = run_tool(call);
-            if query.is_some() {
-                ran = query;
+            if let Some(query) = query {
+                if queries.last().map(|last| last.0.as_str()) != Some(query.0.as_str()) {
+                    queries.push(query);
+                }
             }
             messages.push(json!({"role": "tool", "tool_call_id": call["id"], "content": payload}));
         }
@@ -89,15 +91,15 @@ pub async fn ask(Json(request): Json<AskRequest>) -> Json<Value> {
     let Some(answer) = answer else {
         return Json(json!({ "error": "The AI ran out of queries without answering. Try asking something narrower." }));
     };
-    let (sql, columns, rows) = match ran {
-        Some((sql, columns, rows)) => (json!(sql), json!(columns), json!(rows)),
-        None => (Value::Null, json!([]), json!([])),
-    };
+    let queries: Vec<Value> = queries
+        .iter()
+        .map(|(sql, columns, rows)| {
+            json!({ "sql": sql, "columns": columns, "rows": rows, "links": book_links(sql, columns) })
+        })
+        .collect();
     Json(json!({
         "answer": answer,
-        "sql": sql,
-        "columns": columns,
-        "rows": rows,
+        "queries": queries,
         "usage": { "input": input, "output": output },
     }))
 }
@@ -160,6 +162,20 @@ fn cell(value: &Value) -> Value {
         Some(text) if text.chars().count() > 200 => json!(format!("{}…", clip(text, 200))),
         _ => value.clone(),
     }
+}
+
+fn book_links(sql: &str, columns: &[String]) -> Vec<String> {
+    // ponytail: reads the table off the SQL text, so `from main.books` links nothing
+    let flat = sql.to_lowercase().split_whitespace().collect::<Vec<_>>().join(" ");
+    let from_books = flat.contains("from books") || flat.contains("join books");
+    columns
+        .iter()
+        .filter(|column| {
+            let name = column.to_ascii_lowercase();
+            name == "book_id" || (from_books && name == "id")
+        })
+        .cloned()
+        .collect()
 }
 
 fn clip(text: &str, max: usize) -> String {
