@@ -99,8 +99,7 @@ pub async fn ask(Json(request): Json<AskRequest>) -> Json<Value> {
 
 fn system_prompt() -> String {
     format!(
-        "You answer questions about the user's reading data. Call the query tool when you need numbers or rows; skip it when the answer is already here. Reply in the language of the question, in one or two short sentences, using only what you got back. Do not mention SQL. Timestamps are unix seconds, days are YYYY-MM-DD strings. When the user asks for recommendations, query `books` and `tbr` first and suggest nothing that is already in either list. Schema:\n{SCHEMA}\nThe user's books:\n{}",
-        library()
+        "You answer questions about the user's reading data. You start with no data of your own: call the query tool whenever a question is about the user's library, reading or pages. Reply in the language of the question, in one or two short sentences, using only what the tool returned. Do not mention SQL. Timestamps are unix seconds, days are YYYY-MM-DD strings. When the user asks for recommendations, query `books` and `tbr` first and suggest nothing that is already in either list. Schema:\n{SCHEMA}"
     )
 }
 
@@ -194,34 +193,6 @@ pub fn run_query(sql: &str) -> rusqlite::Result<(Vec<String>, Vec<Vec<Value>>)> 
         }
     }
     Ok((columns, out))
-}
-
-pub fn library() -> String {
-    let Ok(con) = db::open() else {
-        return String::new();
-    };
-    let Ok(mut stmt) = con.prepare("SELECT title, COALESCE(author, ''), status FROM books ORDER BY last_read_at DESC") else {
-        return String::new();
-    };
-    let Ok(lines) = stmt.query_map([], |row| {
-        let title: String = row.get(0)?;
-        let author: String = row.get(1)?;
-        let status: String = row.get(2)?;
-        Ok(if author.is_empty() {
-            format!("- {title} ({status})")
-        } else {
-            format!("- {title} — {author} ({status})")
-        })
-    }) else {
-        return String::new();
-    };
-    let mut lines: Vec<String> = lines.flatten().collect();
-    let hidden = lines.len().saturating_sub(500);
-    lines.truncate(500);
-    if hidden > 0 {
-        lines.push(format!("- … and {hidden} more"));
-    }
-    lines.join("\n")
 }
 
 async fn chat(messages: &[Value]) -> Result<Value, String> {

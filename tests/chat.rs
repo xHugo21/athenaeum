@@ -29,6 +29,4 @@ fn run_query_reads_rows_and_refuses_writes() {
     assert_eq!(rows[0][0], serde_json::json!("Piranesi"));
     assert_eq!(rows[0][1], serde_json::json!(4.5));
     assert!(run_query("DELETE FROM books").is_err());
-    let library = athenaeum::chat::library();
-    assert!(library.contains("Piranesi — Susanna Clarke (finished)"), "{library}");
 }
