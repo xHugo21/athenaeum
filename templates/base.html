@@ -62,7 +62,7 @@
     <a href="/vocabulary" {% if path is startswith('/vocabulary') %}aria-current="page"{% endif %}>Words</a>
   </nav>
   <div class="end">
-    <button class="iconbtn" type="button" id="palette-open" title="Search or jump to (⌘K)" aria-label="Search or jump to" aria-haspopup="dialog" aria-expanded="false" aria-controls="palette">
+    <button class="iconbtn" type="button" data-palette-open title="Search or jump to (⌘K)" aria-label="Search or jump to" aria-haspopup="dialog" aria-expanded="false" aria-controls="palette">
       <svg class="icon" aria-hidden="true"><use href="#i-command"/></svg>
     </button>
     {% if session %}
@@ -78,6 +78,29 @@
     </button>
   </div>
 </header>
+
+<nav class="bottombar" aria-label="Sections">
+  <a class="tab" href="/{% if b is defined %}?from={{ b['id'] }}{% endif %}" {% if path == '/' or path is startswith('/books/') %}aria-current="page"{% endif %}>
+    <svg class="icon" aria-hidden="true"><use href="#i-grid"/></svg>
+    <span>Library</span>
+  </a>
+  <a class="tab" href="/stats" {% if path is startswith('/stats') or path is startswith('/calendar') %}aria-current="page"{% endif %}>
+    <svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg>
+    <span>Stats</span>
+  </a>
+  <a class="tab" href="/tbr" {% if path is startswith('/tbr') %}aria-current="page"{% endif %}>
+    <svg class="icon" aria-hidden="true"><use href="#i-book"/></svg>
+    <span>To read</span>
+  </a>
+  <a class="tab" href="/vocabulary" {% if path is startswith('/vocabulary') %}aria-current="page"{% endif %}>
+    <svg class="icon" aria-hidden="true"><use href="#i-words"/></svg>
+    <span>Words</span>
+  </a>
+  <button class="tab" type="button" data-palette-open aria-label="Search or jump to" aria-haspopup="dialog" aria-expanded="false" aria-controls="palette">
+    <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+    <span>Search</span>
+  </button>
+</nav>
 
 <main id="content" tabindex="-1">
   {% block content %}{% endblock %}
@@ -176,11 +199,15 @@
     const list = document.getElementById('palette-list');
     const empty = document.getElementById('palette-empty');
     const status = document.getElementById('palette-status');
-    const trigger = document.getElementById('palette-open');
+    const triggers = [...document.querySelectorAll('[data-palette-open]')];
+    const trigger = triggers[0];
     const mac = /Mac|iPhone|iPad|iPod/.test(navigator.userAgent);
-    trigger.title = `Search or jump to (${mac ? '⌘K' : 'Ctrl K'})`;
-    trigger.setAttribute('aria-keyshortcuts', mac ? 'Meta+K' : 'Control+K');
-    const topbar = document.querySelector('.topbar');
+    for (const el of triggers) {
+      el.title = `Search or jump to (${mac ? '⌘K' : 'Ctrl K'})`;
+      el.setAttribute('aria-keyshortcuts', mac ? 'Meta+K' : 'Control+K');
+    }
+    const bars = [...document.querySelectorAll('.topbar, .bottombar')];
+    const shown = el => el.getClientRects().length > 0;
     const content = document.getElementById('content');
     const USAGE_KEY = 'athenaeum-palette-usage';
     const DAY = 86400000;
@@ -348,10 +375,10 @@
       if (!root.hidden) return;
       opener = from || document.activeElement;
       root.hidden = false;
-      trigger.setAttribute('aria-expanded', 'true');
+      for (const el of triggers) el.setAttribute('aria-expanded', 'true');
       input.setAttribute('aria-expanded', 'true');
       document.body.classList.add('palette-open');
-      if (topbar) topbar.inert = true;
+      for (const bar of bars) bar.inert = true;
       if (content) content.inert = true;
       input.value = '';
       options = [];
@@ -364,20 +391,20 @@
     function close(restore = true) {
       if (root.hidden) return;
       root.hidden = true;
-      trigger.setAttribute('aria-expanded', 'false');
+      for (const el of triggers) el.setAttribute('aria-expanded', 'false');
       input.setAttribute('aria-expanded', 'false');
       input.removeAttribute('aria-activedescendant');
       document.body.classList.remove('palette-open');
-      if (topbar) topbar.inert = false;
+      for (const bar of bars) bar.inert = false;
       if (content) content.inert = false;
       if (restore) {
-        const target = opener && opener !== document.body && opener.isConnected ? opener : trigger;
-        target.focus();
+        const back = [opener, ...triggers].find(el => el && el !== document.body && el.isConnected && shown(el));
+        (back || trigger).focus();
       }
       opener = null;
     }
 
-    trigger.addEventListener('click', () => (root.hidden ? open(trigger) : close()));
+    for (const el of triggers) el.addEventListener('click', () => (root.hidden ? open(el) : close()));
     document.getElementById('palette-close').addEventListener('click', () => close());
     root.querySelector('.palette-backdrop').addEventListener('click', () => close());
     input.addEventListener('input', render);
