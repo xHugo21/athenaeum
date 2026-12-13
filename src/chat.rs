@@ -73,7 +73,7 @@ pub async fn ask(Json(request): Json<AskRequest>) -> Json<Value> {
         Err(error) => return Json(json!({ "error": format!("The query failed: {error}") })),
     };
 
-    let mut prose = vec![json!({"role": "system", "content": format!("You answer questions about the user's reading data. Answer in the language of the question, in one or two short sentences, using only the rows provided. Do not mention SQL. The user's books (never recommend a book from this list; prefer their tbr queue or something new):\n{}", library())})];
+    let mut prose = vec![json!({"role": "system", "content": format!("You answer questions about the user's reading data. Answer in the language of the question, in one or two short sentences, using only the rows provided. Do not mention SQL. Never recommend a book from that is present on this database, the user asks for a book they don't know", library())})];
     for turn in &turns {
         if !turn.q.is_empty() && !turn.answer.is_empty() {
             prose.push(json!({"role": "user", "content": clip(&turn.q, 300)}));
