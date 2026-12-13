@@ -103,7 +103,12 @@ async fn spawn_ai() -> String {
                     socket.write_all(b"HTTP/1.1 500 Internal Server Error\r\ncontent-length: 0\r\nconnection: close\r\n\r\n").await.ok();
                     return;
                 };
-                let json = json!({ "choices": [{ "message": message }] }).to_string();
+                let usage = if message["tool_calls"].is_array() {
+                    json!({ "prompt_tokens": 100, "completion_tokens": 10 })
+                } else {
+                    json!({ "prompt_tokens": 200, "completion_tokens": 20 })
+                };
+                let json = json!({ "choices": [{ "message": message }], "usage": usage }).to_string();
                 let response = format!(
                     "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{}",
                     json.len(),
@@ -177,6 +182,8 @@ async fn chat_queries_through_a_tool_and_keeps_the_thread() {
     assert_eq!(first["sql"], GOOD_SQL);
     assert_eq!(first["columns"], json!(["title", "rating"]));
     assert_eq!(first["rows"], json!([["Piranesi", 4.5]]));
+    assert_eq!(first["usage"]["input"], 300, "two calls: the tool round and the answer");
+    assert_eq!(first["usage"]["output"], 30);
 
     let fixed = ask(&router, json!({ "q": BROKEN })).await;
     assert!(fixed["error"].is_null(), "{fixed}");
@@ -188,6 +195,7 @@ async fn chat_queries_through_a_tool_and_keeps_the_thread() {
     assert_eq!(chatty["answer"], GREETING);
     assert!(chatty["sql"].is_null(), "no query when the model answers directly");
     assert_eq!(chatty["columns"], json!([]));
+    assert_eq!(chatty["usage"]["input"], 200, "one call, no tool round");
 
     let second = ask(
         &router,

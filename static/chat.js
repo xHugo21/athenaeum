@@ -42,6 +42,11 @@
     return wrap;
   };
 
+  const spent = usage => {
+    if (!usage || (!usage.input && !usage.output)) return null;
+    return el('p', 'msg-cost', `${usage.input.toLocaleString()} in · ${usage.output.toLocaleString()} out`);
+  };
+
   const agent = data => {
     const wrap = el('div', 'msg agent');
     if (data.sql) {
@@ -55,6 +60,8 @@
       wrap.append(query);
     }
     if (data.answer) wrap.append(el('p', 'msg-text', data.answer));
+    const tokens = spent(data.usage);
+    if (tokens) wrap.append(tokens);
     return wrap;
   };
 

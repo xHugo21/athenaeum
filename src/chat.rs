@@ -61,11 +61,15 @@ pub async fn ask(Json(request): Json<AskRequest>) -> Json<Value> {
 
     let mut answer = None;
     let mut ran = None;
+    let mut input = 0;
+    let mut output = 0;
     for _ in 0..MAX_STEPS {
-        let message = match chat(&messages).await {
-            Ok(message) => message,
+        let (message, step_in, step_out) = match chat(&messages).await {
+            Ok(reply) => reply,
             Err(error) => return Json(json!({ "error": error })),
         };
+        input += step_in;
+        output += step_out;
         let calls = message["tool_calls"].as_array().cloned().unwrap_or_default();
         let content = message["content"].as_str().unwrap_or_default().trim().to_string();
         if calls.is_empty() {
@@ -94,6 +98,7 @@ pub async fn ask(Json(request): Json<AskRequest>) -> Json<Value> {
         "sql": sql,
         "columns": columns,
         "rows": rows,
+        "usage": { "input": input, "output": output },
     }))
 }
 
@@ -195,7 +200,7 @@ pub fn run_query(sql: &str) -> rusqlite::Result<(Vec<String>, Vec<Vec<Value>>)> 
     Ok((columns, out))
 }
 
-async fn chat(messages: &[Value]) -> Result<Value, String> {
+async fn chat(messages: &[Value]) -> Result<(Value, i64, i64), String> {
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(60))
         .build()
@@ -228,5 +233,13 @@ async fn chat(messages: &[Value]) -> Result<Value, String> {
     }
     body.pointer("/choices/0/message")
         .cloned()
+        .map(|message| (message, tokens(&body, "prompt_tokens", "input_tokens"), tokens(&body, "completion_tokens", "output_tokens")))
         .ok_or_else(|| "The AI response did not contain an answer.".to_string())
+}
+
+fn tokens(body: &Value, first: &str, second: &str) -> i64 {
+    body.pointer(&format!("/usage/{first}"))
+        .or_else(|| body.pointer(&format!("/usage/{second}")))
+        .and_then(Value::as_i64)
+        .unwrap_or(0)
 }
