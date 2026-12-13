@@ -6,6 +6,7 @@ use crate::config;
 pub fn environment() -> Environment<'static> {
     let mut env = Environment::new();
     env.set_loader(path_loader(config::templates_dir()));
+    env.add_global("ai", config::ai_enabled());
     env.add_filter("ts_date", |ts: Value| ts_date(as_int(&ts)));
     env.add_filter("day_fmt", |day: String| day_fmt(&day));
     env.add_filter("comma", |n: Value| commas(as_int(&n)));

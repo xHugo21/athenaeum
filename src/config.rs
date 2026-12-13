@@ -33,6 +33,22 @@ pub fn plugin_token() -> String {
     env::var("ATHENAEUM_PLUGIN_TOKEN").unwrap_or_default()
 }
 
+pub fn ai_url() -> String {
+    env::var("ATHENAEUM_AI_URL").unwrap_or_default()
+}
+
+pub fn ai_model() -> String {
+    env::var("ATHENAEUM_AI_MODEL").unwrap_or_default()
+}
+
+pub fn ai_api_key() -> String {
+    env::var("ATHENAEUM_AI_API_KEY").unwrap_or_default()
+}
+
+pub fn ai_enabled() -> bool {
+    !ai_url().is_empty() && !ai_model().is_empty() && !ai_api_key().is_empty()
+}
+
 pub fn static_v() -> i64 {
     static CACHE: std::sync::OnceLock<i64> = std::sync::OnceLock::new();
     *CACHE.get_or_init(|| {

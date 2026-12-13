@@ -53,7 +53,7 @@ fn every_template_compiles_and_renders() {
         .filter(|name| name.ends_with(".html"))
         .collect();
     names.sort();
-    assert_eq!(names.len(), 17, "expected the template set, got {names:?}");
+    assert_eq!(names.len(), 18, "expected the template set, got {names:?}");
 
     for name in names {
         let template = env

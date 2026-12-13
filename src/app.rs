@@ -35,6 +35,7 @@ pub fn router() -> Router {
         .route("/vocabulary/study", get(crate::vocabulary::study))
         .route("/vocabulary/learn", post(crate::vocabulary::learn))
         .route("/vocabulary/define", post(crate::vocabulary::define))
+        .route("/chat", get(crate::chat::page).post(crate::chat::ask))
         .route("/tbr", get(crate::tbr::list).post(crate::tbr::add))
         .route("/tbr/{book_id}/delete", post(crate::tbr::delete))
         .route("/covers/{file}", get(crate::covers::serve))

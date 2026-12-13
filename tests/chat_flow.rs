@@ -1,0 +1,210 @@
+use axum::body::Body;
+use axum::http::{header, Request, StatusCode};
+use http_body_util::BodyExt;
+use serde_json::{json, Value};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::TcpListener;
+use tower::ServiceExt;
+
+use athenaeum::{app, db, lifespan};
+
+const FIRST: &str = "which book did I rate highest";
+const SECOND: &str = "and how many pages";
+const BROKEN: &str = "give me the rating in a column that does not exist";
+const CHATTY: &str = "hello there";
+const ANSWER: &str = "Your highest rated book is Piranesi.";
+const GREETING: &str = "Hello. Ask me about your library.";
+const GOOD_SQL: &str = "SELECT title, rating FROM books ORDER BY rating DESC";
+
+fn tool_call(sql: &str) -> Value {
+    json!({
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [{
+            "id": "call_1",
+            "type": "function",
+            "function": { "name": "query", "arguments": json!({ "sql": sql }).to_string() }
+        }]
+    })
+}
+
+fn reply(body: &str) -> Option<Value> {
+    let parsed: Value = serde_json::from_str(body).ok()?;
+    if !parsed["tools"].as_array()?.iter().any(|tool| tool["function"]["name"].as_str() == Some("query")) {
+        return None;
+    }
+    let messages = parsed["messages"].as_array()?;
+    let said = messages
+        .iter()
+        .filter_map(|message| message["content"].as_str())
+        .collect::<Vec<_>>()
+        .join("\n");
+    if said.contains(SECOND) && !(said.contains(FIRST) && said.contains(ANSWER)) {
+        return None;
+    }
+    let last = messages.last()?;
+    if last["role"].as_str() == Some("tool") {
+        let payload = last["content"].as_str().unwrap_or_default();
+        return Some(if payload.contains("\"error\"") {
+            tool_call(GOOD_SQL)
+        } else {
+            json!({ "role": "assistant", "content": ANSWER })
+        });
+    }
+    let question = messages
+        .iter()
+        .rev()
+        .find(|message| message["role"].as_str() == Some("user"))
+        .and_then(|message| message["content"].as_str())
+        .unwrap_or_default();
+    if question == BROKEN {
+        return Some(tool_call("SELECT nope FROM books"));
+    }
+    if question == CHATTY {
+        return Some(json!({ "role": "assistant", "content": GREETING }));
+    }
+    Some(tool_call(GOOD_SQL))
+}
+
+async fn spawn_ai() -> String {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        loop {
+            let Ok((mut socket, _)) = listener.accept().await else { break };
+            tokio::spawn(async move {
+                let mut buf = Vec::new();
+                let mut chunk = [0u8; 8192];
+                let body_start = loop {
+                    match socket.read(&mut chunk).await {
+                        Ok(0) | Err(_) => return,
+                        Ok(n) => buf.extend_from_slice(&chunk[..n]),
+                    }
+                    let text = String::from_utf8_lossy(&buf);
+                    if let Some(end) = text.find("\r\n\r\n") {
+                        let length = text[..end]
+                            .to_ascii_lowercase()
+                            .lines()
+                            .find_map(|line| {
+                                line.split_once("content-length:")
+                                    .and_then(|(_, value)| value.trim().parse::<usize>().ok())
+                            })
+                            .unwrap_or(0);
+                        if buf.len() >= end + 4 + length {
+                            break end + 4;
+                        }
+                    }
+                };
+                let text = String::from_utf8_lossy(&buf).to_string();
+                let headers_ok = text[..body_start].to_ascii_lowercase().contains("authorization: bearer key123");
+                let body = text[body_start..].to_string();
+                let message = if headers_ok { reply(&body) } else { None };
+                let Some(message) = message else {
+                    socket.write_all(b"HTTP/1.1 500 Internal Server Error\r\ncontent-length: 0\r\nconnection: close\r\n\r\n").await.ok();
+                    return;
+                };
+                let usage = if message["tool_calls"].is_array() {
+                    json!({ "prompt_tokens": 100, "completion_tokens": 10 })
+                } else {
+                    json!({ "prompt_tokens": 200, "completion_tokens": 20 })
+                };
+                let json = json!({ "choices": [{ "message": message }], "usage": usage }).to_string();
+                let response = format!(
+                    "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{}",
+                    json.len(),
+                    json
+                );
+                socket.write_all(response.as_bytes()).await.ok();
+            });
+        }
+    });
+    format!("http://{addr}")
+}
+
+async fn ask(router: &axum::Router, body: Value) -> Value {
+    let response = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/chat")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(body.to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let bytes = response.into_body().collect().await.unwrap().to_bytes();
+    serde_json::from_slice(&bytes).unwrap()
+}
+
+#[tokio::test]
+async fn chat_queries_through_a_tool_and_keeps_the_thread() {
+    let base = spawn_ai().await;
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("athenaeum.db");
+    std::env::set_var("ATHENAEUM_DB", &path);
+    std::env::set_var("ATHENAEUM_PASSWORD", "");
+    std::env::set_var("ATHENAEUM_PLUGIN_TOKEN", "k3y");
+    std::env::set_var("ATHENAEUM_AI_URL", "https://api.test/v1/chat/completions");
+    std::env::set_var("ATHENAEUM_AI_MODEL", "test-model");
+    std::env::set_var("ATHENAEUM_AI_API_KEY", "key123");
+    std::env::set_var("ATHENAEUM_STUB_HTTP", &base);
+    lifespan::run(&path).unwrap();
+    {
+        let con = db::open_at(&path).unwrap();
+        con.execute(
+            "INSERT INTO books (title, author, rating, status, added_at) VALUES ('Piranesi', 'Susanna Clarke', 4.5, 'finished', 1700000000)",
+            [],
+        )
+        .unwrap();
+    }
+    let router = app::router();
+
+    let page = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/chat")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let page = String::from_utf8_lossy(&page.into_body().collect().await.unwrap().to_bytes()).to_string();
+    assert!(page.contains("href=\"/chat\""), "nav shows chat once the three vars are set");
+    assert!(!page.contains("AI endpoint is not configured"));
+
+    let first = ask(&router, json!({ "q": FIRST })).await;
+    assert!(first["error"].is_null(), "{first}");
+    assert_eq!(first["answer"], ANSWER);
+    assert_eq!(first["sql"], GOOD_SQL);
+    assert_eq!(first["columns"], json!(["title", "rating"]));
+    assert_eq!(first["rows"], json!([["Piranesi", 4.5]]));
+    assert_eq!(first["usage"]["input"], 300, "two calls: the tool round and the answer");
+    assert_eq!(first["usage"]["output"], 30);
+
+    let fixed = ask(&router, json!({ "q": BROKEN })).await;
+    assert!(fixed["error"].is_null(), "{fixed}");
+    assert_eq!(fixed["answer"], ANSWER);
+    assert_eq!(fixed["sql"], GOOD_SQL, "the model retries after the query error comes back");
+
+    let chatty = ask(&router, json!({ "q": CHATTY })).await;
+    assert!(chatty["error"].is_null(), "{chatty}");
+    assert_eq!(chatty["answer"], GREETING);
+    assert!(chatty["sql"].is_null(), "no query when the model answers directly");
+    assert_eq!(chatty["columns"], json!([]));
+    assert_eq!(chatty["usage"]["input"], 200, "one call, no tool round");
+
+    let second = ask(
+        &router,
+        json!({
+            "q": SECOND,
+            "turns": [{ "q": FIRST, "answer": first["answer"] }],
+        }),
+    )
+    .await;
+    assert!(second["error"].is_null(), "{second}");
+    assert_eq!(second["answer"], ANSWER);
+}

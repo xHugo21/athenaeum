@@ -707,3 +707,26 @@ async fn password_gate_redirects_and_logs_in() {
     assert_eq!(status, StatusCode::SEE_OTHER);
     assert_eq!(header_value(&headers, header::LOCATION), "/login");
 }
+
+#[tokio::test]
+async fn chat_page_shows_setup_hint_and_validates_questions() {
+    std::env::remove_var("ATHENAEUM_AI_URL");
+    std::env::remove_var("ATHENAEUM_AI_MODEL");
+    let (_guard, _dir, router) = setup("", seed);
+
+    let (status, _, body) = send(&router, get("/chat")).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(body.contains("ATHENAEUM_AI_URL"));
+    assert!(body.contains("id=\"chat-log\""));
+
+    let (_, _, library) = send(&router, get("/")).await;
+    assert!(!library.contains("href=\"/chat\""), "nav hides chat until the three vars are set");
+
+    let (status, _, body) = send(&router, post_json("/chat", &json!({"q": "which author do I read the most?"}), None)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(body.contains("not configured"), "{body}");
+
+    let (status, _, body) = send(&router, post_json("/chat", &json!({"q": "  "}), None)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(body.contains("Ask something first"), "{body}");
+}

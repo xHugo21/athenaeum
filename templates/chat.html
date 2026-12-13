@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Chat · athenaeum{% endblock %}
+{% block content %}
+<style>
+  main { display: flex; flex-direction: column; padding-bottom: 18px; }
+  .chat { display: flex; flex: 1; flex-direction: column; max-width: 720px; margin: 0 auto; width: 100%; }
+  .chat[data-empty] { justify-content: center; padding-bottom: 66px; }
+  .chat-log { flex: 1; display: flex; flex-direction: column; gap: 22px; padding-bottom: 20px; }
+  .chat-log:empty { display: none; }
+  .chat-intro { display: none; text-align: center; font-size: 26px; font-weight: 600; letter-spacing: -.02em; margin-bottom: 18px; }
+  .chat[data-empty] .chat-intro { display: block; }
+  .msg { display: flex; flex-direction: column; gap: 10px; }
+  .msg-text { font-size: 14px; line-height: 1.65; white-space: pre-wrap; }
+  .msg.user { align-self: flex-end; max-width: 84%; background: var(--surface-2); border: 1px solid var(--line); border-radius: 16px; padding: 9px 14px; }
+  .msg.agent { width: 100%; }
+  .msg.error .msg-text { color: var(--danger); }
+  .msg.thinking { flex-direction: row; gap: 5px; align-items: center; padding: 6px 0; }
+  .msg.thinking .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); animation: pulse 1.1s infinite ease-in-out; }
+  .msg.thinking .dot:nth-child(2) { animation-delay: .16s; }
+  .msg.thinking .dot:nth-child(3) { animation-delay: .32s; }
+  @keyframes pulse { 0%, 60%, 100% { opacity: .25; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-2px); } }
+  .msg-table { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r); }
+  .msg-table table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .msg-table th, .msg-table td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .msg-table tr:last-child td { border-bottom: 0; }
+  .msg-table th { color: var(--muted); font-weight: 500; font-size: 12px; white-space: nowrap; background: var(--surface-2); }
+  .msg-capped, .msg-cost { font-size: 12px; color: var(--muted); }
+  .msg-sql summary { color: var(--muted); font-size: 12px; cursor: pointer; width: fit-content; }
+  .msg-sql summary:hover { color: var(--text); }
+  .msg-sql pre { font-family: "Geist Mono", ui-monospace, monospace; font-size: 12px; overflow-x: auto; margin: 6px 0 10px; color: var(--text-2); }
+  .msg-sql .msg-table { margin-bottom: 8px; }
+  .msg-sql .msg-capped { margin-top: 8px; }
+  .composer {
+    position: sticky; bottom: 16px; display: flex; align-items: flex-end; gap: 8px;
+    background: var(--surface); border: 1px solid var(--line-2); border-radius: 16px;
+    padding: 6px 6px 6px 14px; box-shadow: var(--shadow-2);
+  }
+  .composer textarea {
+    flex: 1; height: 33px; min-height: 33px; border: 0; background: transparent; color: var(--text);
+    font: inherit; font-size: 14px; line-height: 1.5; resize: none; max-height: 160px; padding: 6px 0;
+    caret-color: var(--text);
+  }
+  .composer *:focus, .composer *:focus-visible { outline: none; box-shadow: none; }
+  .composer-send {
+    flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
+    width: 32px; height: 32px; border: 0; border-radius: 50%;
+    background: var(--accent-strong); color: var(--on-accent); cursor: pointer;
+  }
+  .composer-send:disabled { opacity: .45; cursor: default; }
+  @media (max-width: 560px) {
+    main { padding-bottom: 10px; }
+    .chat[data-empty] { padding-bottom: 62px; }
+    .chat-intro { font-size: 22px; }
+    .composer { bottom: 10px; }
+    .msg.user { max-width: 92%; }
+  }
+</style>
+
+<h1 class="sr-only">Chat</h1>
+
+<div class="chat" id="chat" data-empty>
+  {% if not ai %}
+  <div class="empty" style="margin-bottom:18px">
+    Set <code>ATHENAEUM_AI_URL</code> (any OpenAI-compatible <code>/chat/completions</code> URL),
+    <code>ATHENAEUM_AI_MODEL</code> and <code>ATHENAEUM_AI_API_KEY</code>, then restart. The Chat
+    entry stays out of the navigation until all three are set.
+  </div>
+  {% endif %}
+
+  <div class="chat-log" id="chat-log" aria-live="polite"></div>
+
+  <p class="chat-intro">Ask about your library</p>
+
+  <form class="composer" id="chat-form">
+    <label class="sr-only" for="chat-input">Question</label>
+    <textarea id="chat-input" autofocus rows="1" maxlength="500" autocomplete="off" enterkeyhint="send"></textarea>
+    <button class="composer-send" id="chat-send" type="submit" aria-label="Send">
+      <svg class="icon icon-sm" aria-hidden="true"><use href="#i-arrow-right"/></svg>
+    </button>
+  </form>
+</div>
+{% endblock %}
+{% block scripts %}<script src="/static/chat.js?v={{ static_v }}"></script>{% endblock %}
