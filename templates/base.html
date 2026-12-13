@@ -476,9 +476,10 @@
 <script>
   (() => {
     const dock = document.querySelector('.dock');
-    let lastY = scrollY, compact = false;
+    const clamp = y => Math.min(Math.max(0, y), Math.max(0, document.documentElement.scrollHeight - innerHeight));
+    let lastY = clamp(scrollY), compact = false;
     addEventListener('scroll', () => {
-      const y = Math.max(0, scrollY);
+      const y = clamp(scrollY);
       const dy = y - lastY;
       if (Math.abs(dy) < 10) return;
       lastY = y;
