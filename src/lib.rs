@@ -9,6 +9,7 @@ pub mod config;
 pub mod covers;
 pub mod db;
 pub mod import;
+pub mod hardcover;
 pub mod koreader;
 pub mod lifespan;
 pub mod reading;

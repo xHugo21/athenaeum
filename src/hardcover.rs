@@ -1,0 +1,149 @@
+use std::time::Duration;
+
+use serde_json::{json, Value};
+
+use crate::api;
+use crate::config;
+
+const MIN_READERS: i64 = 50;
+const MIN_VOTES: i64 = 20;
+const MAX_NEIGHBOURS: usize = 10;
+const ENDPOINT: &str = "https://api.hardcover.app/v1/graphql";
+
+const SEARCH: &str = "query ($q: String!) { search(query: $q, query_type: \"Book\", per_page: 5) { ids } }";
+const CANDIDATES: &str = "query ($ids: [Int!]!) { books(where: { id: { _in: $ids } }) { id users_read_count } }";
+const SEED: &str = "query ($id: Int!) { books_by_pk(id: $id) { cached_similar_book_ids } }";
+const DETAILS: &str = "query ($id: Int!) { books_by_pk(id: $id) { title rating ratings_count release_date pages contributions { author { name } } } }";
+const NEIGHBOURS: &str = "query ($ids: [Int!]!) { books(where: { id: { _in: $ids } }) { id title rating ratings_count release_date pages contributions { author { name } } } }";
+
+pub fn enabled() -> bool {
+    !config::hardcover_token().is_empty()
+}
+
+pub async fn similar(book: &str) -> Option<Vec<Value>> {
+    if !enabled() {
+        return None;
+    }
+    let seed = seed_id(book).await?;
+    let found = query(SEED, json!({ "id": seed })).await?;
+    let ids: Vec<i64> = found.pointer("/books_by_pk/cached_similar_book_ids")?
+        .as_array()?
+        .iter()
+        .filter_map(Value::as_i64)
+        .take(MAX_NEIGHBOURS)
+        .collect();
+    if ids.is_empty() {
+        return None;
+    }
+    let rows = query(NEIGHBOURS, json!({ "ids": ids })).await?;
+    let picked = neighbours(&rows, &ids);
+    (!picked.is_empty()).then_some(picked)
+}
+
+pub async fn details(book: &str) -> Option<Value> {
+    if !enabled() {
+        return None;
+    }
+    let seed = seed_id(book).await?;
+    let found = query(DETAILS, json!({ "id": seed })).await?;
+    let entry = found.get("books_by_pk")?;
+    (!entry.is_null()).then(|| record(entry))
+}
+
+async fn seed_id(book: &str) -> Option<i64> {
+    let once = without_author(book);
+    let twice = without_author(&once);
+    let mut attempts = vec![book.trim().to_string(), once, twice];
+    attempts.dedup();
+    for attempt in attempts {
+        if attempt.is_empty() {
+            continue;
+        }
+        let found = query(SEARCH, json!({ "q": attempt })).await?;
+        let ids: Vec<i64> = found.pointer("/search/ids")?
+            .as_array()?
+            .iter()
+            .filter_map(Value::as_i64)
+            .take(5)
+            .collect();
+        if ids.is_empty() {
+            continue;
+        }
+        let candidates = query(CANDIDATES, json!({ "ids": ids })).await?;
+        if let Some(id) = pick(candidates.pointer("/books").unwrap_or(&Value::Null)) {
+            return Some(id);
+        }
+    }
+    None
+}
+
+async fn query(statement: &str, variables: Value) -> Option<Value> {
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(10))
+        .build()
+        .ok()?;
+    let response = client
+        .post(api::upstream(ENDPOINT))
+        .bearer_auth(config::hardcover_token())
+        .json(&json!({ "query": statement, "variables": variables }))
+        .send()
+        .await
+        .ok()?;
+    if !response.status().is_success() {
+        return None;
+    }
+    let body: Value = response.json().await.ok()?;
+    if body.get("errors").is_some() {
+        return None;
+    }
+    body.get("data").cloned()
+}
+
+pub fn pick(books: &Value) -> Option<i64> {
+    books
+        .as_array()?
+        .iter()
+        .filter(|book| book["users_read_count"].as_i64().unwrap_or(0) >= MIN_READERS)
+        .max_by_key(|book| book["users_read_count"].as_i64().unwrap_or(0))
+        .and_then(|book| book["id"].as_i64())
+}
+
+pub fn neighbours(found: &Value, ids: &[i64]) -> Vec<Value> {
+    let books = found["books"].as_array().map(Vec::as_slice).unwrap_or_default();
+    ids.iter()
+        .filter_map(|id| books.iter().find(|book| book["id"].as_i64() == Some(*id)))
+        .filter(|book| book["ratings_count"].as_i64().unwrap_or(0) >= MIN_VOTES)
+        .map(record)
+        .collect()
+}
+
+fn record(book: &Value) -> Value {
+    json!({
+        "title": book["title"],
+        "author": authors(book),
+        "rating": book["rating"],
+        "votes": book["ratings_count"],
+        "year": book["release_date"],
+        "pages": book["pages"],
+    })
+}
+
+fn authors(book: &Value) -> String {
+    book["contributions"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|contribution| contribution["author"]["name"].as_str())
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+// ponytail: drops one trailing word, so seed_id chains it up to three times
+pub fn without_author(book: &str) -> String {
+    let trimmed = book.trim().trim_end_matches(['.', ',']);
+    match trimmed.rsplit_once(' ') {
+        Some((rest, _)) if !rest.trim().is_empty() => rest.trim().to_string(),
+        _ => String::new(),
+    }
+}

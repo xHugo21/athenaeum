@@ -45,6 +45,10 @@ pub fn ai_api_key() -> String {
     env::var("ATHENAEUM_AI_API_KEY").unwrap_or_default()
 }
 
+pub fn hardcover_token() -> String {
+    env::var("ATHENAEUM_HARDCOVER_TOKEN").unwrap_or_default()
+}
+
 pub fn ai_enabled() -> bool {
     !ai_url().is_empty() && !ai_model().is_empty() && !ai_api_key().is_empty()
 }
