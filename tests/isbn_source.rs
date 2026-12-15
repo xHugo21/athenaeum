@@ -30,7 +30,7 @@ fn answer(request: &str) -> String {
 }
 
 #[tokio::test]
-async fn hardcover_answers_first_when_a_token_is_set_and_open_library_otherwise() {
+async fn the_chosen_source_wins_over_the_token() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
     let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
@@ -58,7 +58,7 @@ async fn hardcover_answers_first_when_a_token_is_set_and_open_library_otherwise(
                             break;
                         }
                     }
-                };
+                }
                 let request = String::from_utf8_lossy(&buf).to_string();
                 let body = answer(&request);
                 log.lock().unwrap().push(request);
@@ -73,25 +73,31 @@ async fn hardcover_answers_first_when_a_token_is_set_and_open_library_otherwise(
     });
 
     std::env::set_var("ATHENAEUM_STUB_HTTP", &base);
-
     std::env::set_var("ATHENAEUM_HARDCOVER_TOKEN", "hc_pat_test");
-    let with_token = isbn_metadata(ISBN).await;
-    assert_eq!(with_token["title"], "El paraíso perdido (hardcover)", "{with_token}");
-    assert_eq!(with_token["pages"], 512);
-    assert_eq!(with_token["author"], "John Milton");
-    assert_eq!(with_token["publisher"], "Alianza");
-    assert_eq!(with_token["year"], "2019");
-    assert_eq!(with_token["cover"], "https://assets.hardcover.app/1.jpg");
-    assert_eq!(with_token["isbn"], ISBN);
-    assert_eq!(seen.lock().unwrap().len(), 1, "one call, to Hardcover");
+
+    let hardcover = isbn_metadata(ISBN, "hc").await;
+    assert_eq!(hardcover["title"], "El paraíso perdido (hardcover)", "{hardcover}");
+    assert_eq!(hardcover["pages"], 512);
+    assert_eq!(hardcover["author"], "John Milton");
+    assert_eq!(hardcover["year"], "2019");
+    assert_eq!(hardcover["cover"], "https://assets.hardcover.app/1.jpg");
+    assert_eq!(hardcover["isbn"], ISBN);
+
+    let openlibrary = isbn_metadata(ISBN, "ol").await;
+    assert_eq!(openlibrary["title"], "El paraíso perdido (openlibrary)", "{openlibrary}");
+    assert_eq!(openlibrary["pages"], 499, "the token does not make Hardcover primary");
+    assert_eq!(
+        openlibrary["cover"],
+        "https://covers.openlibrary.org/b/isbn/9788491813941-M.jpg?default=false"
+    );
+
+    let requests = seen.lock().unwrap().clone();
+    assert_eq!(requests.len(), 2, "one call each, no double lookup");
+    assert!(requests[0].contains("/api.hardcover.app/v1/graphql"), "{}", requests[0].lines().next().unwrap_or(""));
+    assert!(requests[1].contains("openlibrary.org/api/books"), "{}", requests[1].lines().next().unwrap_or(""));
 
     std::env::set_var("ATHENAEUM_HARDCOVER_TOKEN", "");
-    let without = isbn_metadata(ISBN).await;
-    assert_eq!(without["title"], "El paraíso perdido (openlibrary)", "{without}");
-    assert_eq!(without["pages"], 499);
-    assert_eq!(without["year"], "2019");
-    assert_eq!(without["cover"], "https://covers.openlibrary.org/b/isbn/9788491813941-M.jpg?default=false");
-    let requests = seen.lock().unwrap().clone();
-    assert_eq!(requests.len(), 2, "no token means Open Library only");
-    assert!(requests[1].contains("openlibrary.org/api/books"), "{}", requests[1].lines().next().unwrap_or(""));
+    let without_token = isbn_metadata(ISBN, "hc").await;
+    assert_eq!(without_token["title"], "El paraíso perdido (openlibrary)", "picking Hardcover without a token falls back");
+    assert_eq!(seen.lock().unwrap().len(), 3, "and asks Open Library once");
 }

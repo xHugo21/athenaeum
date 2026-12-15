@@ -76,6 +76,7 @@ pub async fn search(Query(params): Query<HashMap<String, String>>) -> Response {
         return axum::Json(Value::Array(Vec::new())).into_response();
     }
     let lang = get("lang");
+    let source = get("source");
     let text = get("text");
     let isbn = clean_isbn(&q);
     let stripped: String = q.chars().filter(|c| !c.is_whitespace() && *c != '-').collect();
@@ -84,12 +85,14 @@ pub async fn search(Query(params): Query<HashMap<String, String>>) -> Response {
         && stripped.to_lowercase() == isbn.to_lowercase();
 
     let results = if isbn_query {
-        let meta = isbn_metadata(&isbn).await;
+        let meta = isbn_metadata(&isbn, &source).await;
         if meta["title"].is_null() {
             Vec::new()
         } else {
             vec![meta]
         }
+    } else if source == "hc" {
+        crate::hardcover::search(&q).await
     } else {
         openlibrary_search(&q, &lang).await
     };
@@ -205,9 +208,11 @@ pub fn parse_metadata(body: &[u8], bibkey: &str) -> Value {
     })
 }
 
-pub async fn isbn_metadata(isbn: &str) -> Value {
-    if let Some(meta) = crate::hardcover::by_isbn(isbn).await {
-        return meta;
+pub async fn isbn_metadata(isbn: &str, source: &str) -> Value {
+    if source == "hc" {
+        if let Some(meta) = crate::hardcover::by_isbn(isbn).await {
+            return meta;
+        }
     }
     let meta = fetch_metadata(isbn).await;
     json!({

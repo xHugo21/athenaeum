@@ -20,7 +20,7 @@
 
 - **Library** — cover grid or a shelf of spines coloured from each cover, with search, sorting (title, author, rating, time, pages, added) and filters by status, rating and label. On a phone the shelf scrolls sideways, one book at a time, and the one in the middle turns to face you.
 - **Command palette** — `⌘K` / `Ctrl+K` from any page to jump to a book, a section or an action: add a book, toggle the theme, download the database, sign out. Results are ranked by how often and how recently you pick them.
-- **Books** — title, author, ISBN, pages, reading time, progress, rating, review and cover. Add one by ISBN, title or author through Open Library (or Hardcover for ISBNs when `ATHENAEUM_HARDCOVER_TOKEN` is set), filter the search by language and pick the edition; edit, rate or delete a book, or select several at once for bulk labeling and status changes.
+- **Books** — title, author, ISBN, pages, reading time, progress, rating, review and cover. Add one by ISBN, title or author through Open Library, or pick Hardcover in the source select when `ATHENAEUM_HARDCOVER_TOKEN` is set; filter the search by language and pick the edition; edit, rate or delete a book, or select several at once for bulk labeling and status changes.
 - **Pace & time left** — reading speed in pages per hour, estimated time left in the current book and a projected finish date based on your last two weeks.
 - **KOReader import** — sync books, sessions, highlights, notes, bookmarks and vocabulary over Wi-Fi with athenaeum.koplugin, or upload the device's SQLite file.
 - **Annotations** — highlights, notes and bookmarks per book, imported from KOReader or added by hand, editable and deletable, exportable as Markdown.

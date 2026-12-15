@@ -13,6 +13,7 @@ const ENDPOINT: &str = "https://api.hardcover.app/v1/graphql";
 const SEARCH: &str = "query ($q: String!) { search(query: $q, query_type: \"Book\", per_page: 5) { ids } }";
 const CANDIDATES: &str = "query ($ids: [Int!]!) { books(where: { id: { _in: $ids } }) { id users_read_count } }";
 const SEED: &str = "query ($id: Int!) { books_by_pk(id: $id) { cached_similar_book_ids } }";
+const RESULTS: &str = "query ($ids: [Int!]!) { books(where: { id: { _in: $ids } }) { id title pages release_date image { url } contributions { author { name } } editions(limit: 1, order_by: { users_count: desc }) { isbn_13 isbn_10 pages release_date publisher { name } image { url } } } }";
 const EDITION: &str = "query ($isbn: String!) { editions(where: { _or: [{ isbn_13: { _eq: $isbn } }, { isbn_10: { _eq: $isbn } }] }, limit: 5) { pages release_date publisher { name } image { url } book { title contributions { author { name } } } } }";
 const DETAILS: &str = "query ($id: Int!) { books_by_pk(id: $id) { title rating ratings_count release_date pages contributions { author { name } } } }";
 const NEIGHBOURS: &str = "query ($ids: [Int!]!) { books(where: { id: { _in: $ids } }) { id title rating ratings_count release_date pages contributions { author { name } } } }";
@@ -39,6 +40,59 @@ pub async fn similar(book: &str) -> Option<Vec<Value>> {
     let rows = query(NEIGHBOURS, json!({ "ids": ids })).await?;
     let picked = neighbours(&rows, &ids);
     (!picked.is_empty()).then_some(picked)
+}
+
+pub async fn search(text: &str) -> Vec<Value> {
+    if !enabled() || text.trim().is_empty() {
+        return Vec::new();
+    }
+    let Some(found) = query(SEARCH, json!({ "q": text.trim() })).await else {
+        return Vec::new();
+    };
+    let ids: Vec<i64> = found["search"]["ids"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or_default()
+        .iter()
+        .filter_map(Value::as_i64)
+        .take(15)
+        .collect();
+    if ids.is_empty() {
+        return Vec::new();
+    }
+    let Some(results) = query(RESULTS, json!({ "ids": ids })).await else {
+        return Vec::new();
+    };
+    let books = results["books"].as_array().map(Vec::as_slice).unwrap_or_default();
+    ids.iter()
+        .filter_map(|id| {
+            let position = books.iter().position(|book| book["id"].as_i64() == Some(*id))?;
+            Some(&books[position])
+        })
+        .map(result)
+        .collect()
+}
+
+fn result(book: &Value) -> Value {
+    let edition = &book["editions"][0];
+    let pick = |key: &str| {
+        let from_edition = &edition[key];
+        if from_edition.is_null() { book[key].clone() } else { from_edition.clone() }
+    };
+    let isbn = [&edition["isbn_13"], &edition["isbn_10"]]
+        .into_iter()
+        .find_map(|value| value.as_str())
+        .unwrap_or_default()
+        .to_string();
+    json!({
+        "isbn": isbn,
+        "title": book["title"],
+        "author": authors(book),
+        "pages": pick("pages"),
+        "publisher": edition["publisher"]["name"],
+        "year": pick("release_date").as_str().map(|date| date.chars().take(4).collect::<String>()),
+        "cover": pick("image")["url"],
+    })
 }
 
 pub async fn details(book: &str) -> Option<Value> {

@@ -42,6 +42,7 @@ struct IndexCtx {
     labels: Vec<LabelCount>,
     active_label: Option<String>,
     session: bool,
+    hardcover: bool,
     static_v: i64,
     request: crate::auth::RequestCtx,
     morph_book: Option<i64>,
@@ -149,6 +150,7 @@ fn build_index(
         labels,
         active_label,
         session: session_active(headers),
+        hardcover: crate::hardcover::enabled(),
         static_v: config::static_v(),
         request: request_ctx(uri),
         morph_book: params.get("from").and_then(|value| value.parse().ok()),
@@ -501,6 +503,7 @@ pub async fn edit_form(
     let context = serde_json::json!({
         "b": book,
         "cover_ts": cover_mtime(book_id),
+        "hardcover": crate::hardcover::enabled(),
         "session": session_active(&headers),
         "static_v": config::static_v(),
         "request": request_ctx(&uri),
@@ -514,6 +517,8 @@ pub struct AddForm {    pub title: Option<String>,
     pub author: String,
     #[serde(default)]
     pub isbn: String,
+    #[serde(default)]
+    pub source: String,
     #[serde(default)]
     pub pages: String,
     #[serde(default)]
@@ -538,7 +543,7 @@ pub async fn add(Form(form): Form<AddForm>) -> Result<Response, DbError> {
     let meta = if isbn.is_empty() {
         Value::Null
     } else {
-        isbn_metadata(&isbn).await
+        isbn_metadata(&isbn, &form.source).await
     };
     let meta_pages = meta.get("pages").and_then(|value| value.as_i64());
     let pages = form.pages.trim().parse::<i64>().unwrap_or(0);
@@ -616,6 +621,8 @@ pub struct EditForm {
     #[serde(default)]
     pub isbn: String,
     #[serde(default)]
+    pub source: String,
+    #[serde(default)]
     pub pages_read: String,
     #[serde(default)]
     pub total_pages: String,
@@ -637,7 +644,7 @@ pub async fn edit(PathParam(book_id): PathParam<i64>, Form(form): Form<EditForm>
     let isbn_changed = !isbn.is_empty() && Some(isbn.clone()) != previous_isbn;
     let isbn_pages_known = integer(&book, "isbn_pages");
     let meta = if !isbn.is_empty() && (isbn_changed || isbn_pages_known.is_none()) {
-        isbn_metadata(&isbn).await
+        isbn_metadata(&isbn, &form.source).await
     } else {
         Value::Null
     };

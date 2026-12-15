@@ -32,6 +32,7 @@
 <div id="edit-manual">
   <div class="meta-layout">
     <form class="meta-form form-grid" method="post" action="/books/{{ b['id'] }}/edit">
+      <input type="hidden" name="source" value="">
       <label class="field span-12"><span>Title</span><input name="title" value="{{ b['title'] }}" required></label>
       <label class="field span-6"><span>Author</span><input name="author" value="{{ b['author'] or '' }}"></label>
       <label class="field span-6"><span>ISBN</span><input name="isbn" value="{{ b['isbn'] or '' }}" inputmode="numeric" placeholder="9780140328721"><small class="hint" id="edit-isbn-status" aria-live="polite"></small></label>
@@ -84,6 +85,7 @@
       if (meta.title) fill(editForm.elements.title, meta.title);
       if (meta.author) fill(editForm.elements.author, meta.author);
       if (meta.pages) fill(editForm.elements.print_pages, meta.pages);
+      editForm.elements.source.value = meta.source || 'ol';
       coverPreview.setCover(meta.cover);
     },
   });
@@ -92,6 +94,7 @@
     editForm.elements.author.value = b.author || '';
     editForm.elements.isbn.value = b.isbn || '';
     if (b.pages) editForm.elements.print_pages.value = b.pages;
+    editForm.elements.source.value = b.source || 'ol';
     coverPreview.setCover(b.cover);
     editTab('manual');
     editForm.elements.title.focus();

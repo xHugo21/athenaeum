@@ -31,6 +31,8 @@
     return el;
   }
 
+  const sourceOf = () => document.querySelector('[data-isbn-source]')?.value || 'ol';
+
   window.initIsbnSearch = function (root, onUse) {
     const form = root.querySelector('[data-isbn-form]');
     const q = root.querySelector('[data-isbn-q]');
@@ -63,9 +65,9 @@
       results.replaceChildren();
       spinner.hidden = false;
       try {
-        const r = await fetch(`/api/search?q=${encodeURIComponent(query)}&lang=${encodeURIComponent(lang.value)}&text=1`);
+        const r = await fetch(`/api/search?q=${encodeURIComponent(query)}&lang=${encodeURIComponent(lang.value)}&source=${sourceOf()}&text=1`);
         spinner.hidden = true;
-        items = await r.json();
+        items = (await r.json()).map(item => ({ ...item, source: sourceOf() }));
         page = 0;
         if (!items.length) {
           pager.hidden = true;
@@ -102,8 +104,8 @@
       const mine = ++seq;
       say('Looking up…');
       try {
-        const r = await fetch(`/api/search?q=${encodeURIComponent(isbn)}`);
-        const results = await r.json();
+        const r = await fetch(`/api/search?q=${encodeURIComponent(isbn)}&source=${sourceOf()}`);
+        const results = (await r.json()).map(item => ({ ...item, source: sourceOf() }));
         if (mine !== seq) return;
         const meta = results[0];
         if (!meta) {

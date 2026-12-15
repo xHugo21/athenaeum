@@ -1,6 +1,12 @@
 <div data-isbn-search>
   <form class="isbn-form" data-isbn-form>
     <label class="field isbn-q"><span>Title or author</span><input data-isbn-q placeholder="Cien años de soledad / Gabriel García Marquez"></label>
+    <label class="field"><span>Source</span>
+      <select data-isbn-source>
+        <option value="ol" selected>Open Library</option>
+        {% if hardcover %}<option value="hc">Hardcover</option>{% endif %}
+      </select>
+    </label>
     <label class="field"><span>Language</span>
       <select data-isbn-lang>
         <option value="">Any</option>
