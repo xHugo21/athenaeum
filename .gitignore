@@ -2,9 +2,6 @@
 *.sqlite3*
 covers/
 
-.impeccable/
-PRODUCT.md
-DESIGN.md
 *.db-*
 
 /target
