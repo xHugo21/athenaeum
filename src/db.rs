@@ -35,8 +35,16 @@ pub fn open_at(path: &Path) -> rusqlite::Result<Connection> {
 
 pub fn migrate(con: &Connection) -> rusqlite::Result<()> {
     let version: i64 = con.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-    if version < 1 {
-        con.execute_batch("PRAGMA user_version = 1")?;
+    if version < 2 {
+        let legacy: i64 = con.query_row(
+            "SELECT COUNT(*) FROM pragma_table_info('books') WHERE name='source'",
+            [],
+            |row| row.get(0),
+        )?;
+        if legacy > 0 {
+            con.execute_batch("ALTER TABLE books DROP COLUMN source")?;
+        }
+        con.execute_batch("PRAGMA user_version = 2")?;
     }
     Ok(())
 }

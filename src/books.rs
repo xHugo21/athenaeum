@@ -272,7 +272,6 @@ use rusqlite::params;
 use crate::api::{clean_isbn, fetch_metadata};
 use crate::covers::fetch_cover;
 
-const BOOK_SOURCES: [&str; 2] = ["Open Library", "Google Books"];
 
 fn sql_to_json(value: SqlValue) -> Value {
     match value {
@@ -322,14 +321,6 @@ pub(crate) fn text(book: &Value, key: &str) -> Option<String> {
 
 fn snap_rating(rating: f64) -> f64 {
     (rating * 2.0).round() / 2.0
-}
-
-fn clean_source(value: &str, fallback: Option<String>) -> Option<String> {
-    if BOOK_SOURCES.contains(&value) {
-        Some(value.to_string())
-    } else {
-        fallback
-    }
 }
 
 fn clean_label(name: &str) -> String {
@@ -524,8 +515,6 @@ pub struct AddForm {    pub title: Option<String>,
     #[serde(default)]
     pub isbn: String,
     #[serde(default)]
-    pub source: String,
-    #[serde(default)]
     pub pages: String,
     #[serde(default)]
     pub rating: String,
@@ -546,7 +535,6 @@ pub async fn add(Form(form): Form<AddForm>) -> Result<Response, DbError> {
         },
     };
     let isbn = clean_isbn(&form.isbn);
-    let source = clean_source(&form.source, None);
     let meta = if isbn.is_empty() {
         Value::Null
     } else {
@@ -567,13 +555,12 @@ pub async fn add(Form(form): Form<AddForm>) -> Result<Response, DbError> {
     };
     let con = db::open()?;
     con.execute(
-        "INSERT INTO books (title, author, isbn, source, pages_read, total_pages, print_pages, \
-         isbn_pages, rating, review, status, added_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO books (title, author, isbn, pages_read, total_pages, print_pages, \
+         isbn_pages, rating, review, status, added_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
         params![
             title,
             author,
             if isbn.is_empty() { None } else { Some(isbn.clone()) },
-            source,
             book_pages.unwrap_or(0),
             book_pages,
             if pages != 0 { Some(pages) } else { None },
@@ -629,8 +616,6 @@ pub struct EditForm {
     #[serde(default)]
     pub isbn: String,
     #[serde(default)]
-    pub source: String,
-    #[serde(default)]
     pub pages_read: String,
     #[serde(default)]
     pub total_pages: String,
@@ -650,11 +635,6 @@ pub async fn edit(PathParam(book_id): PathParam<i64>, Form(form): Form<EditForm>
     let isbn = clean_isbn(&form.isbn);
     let previous_isbn = text(&book, "isbn");
     let isbn_changed = !isbn.is_empty() && Some(isbn.clone()) != previous_isbn;
-    let new_source = if isbn_changed {
-        clean_source(&form.source, None)
-    } else {
-        clean_source(&form.source, text(&book, "source"))
-    };
     let isbn_pages_known = integer(&book, "isbn_pages");
     let meta = if !isbn.is_empty() && (isbn_changed || isbn_pages_known.is_none()) {
         fetch_metadata(&isbn).await
@@ -696,13 +676,12 @@ pub async fn edit(PathParam(book_id): PathParam<i64>, Form(form): Form<EditForm>
         con.execute("UPDATE books SET cover_failed=0 WHERE id=?", [book_id]).ok();
     }
     con.execute(
-        "UPDATE books SET title=?, author=?, isbn=?, source=?, pages_read=?, total_pages=?, \
+        "UPDATE books SET title=?, author=?, isbn=?, pages_read=?, total_pages=?, \
          print_pages=?, isbn_pages=? WHERE id=?",
         params![
             if raw_title.trim().is_empty() { None } else { Some(raw_title.trim().to_string()) },
             if form.author.trim().is_empty() { None } else { Some(form.author.trim().to_string()) },
             if isbn.is_empty() { None } else { Some(isbn.clone()) },
-            new_source,
             pages_read.max(0),
             new_total,
             manual,

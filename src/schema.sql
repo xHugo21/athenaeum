@@ -4,7 +4,6 @@ CREATE TABLE IF NOT EXISTS books (
     title TEXT NOT NULL,
     author TEXT,
     isbn TEXT,
-    source TEXT,
     md5 TEXT,
     koreader_ignored INTEGER NOT NULL DEFAULT 0,
     total_seconds INTEGER NOT NULL DEFAULT 0,
