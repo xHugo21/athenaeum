@@ -112,9 +112,7 @@ pub async fn ask(Json(request): Json<AskRequest>) -> Json<Value> {
 }
 
 fn system_prompt() -> String {
-    format!(
-        "You answer questions about the user's reading data. You start with no data of your own: call the query tool whenever a question is about the user's library, reading or pages. Reply in the language of the question, in one or two short sentences, using only what the tool returned. Do not mention SQL. Timestamps are unix seconds, days are YYYY-MM-DD strings. When the user asks for recommendations, query `books` and `tbr` first and suggest nothing that is already in either list. When a hardcover tool is offered, use it for any book outside the user's library instead of guessing: action 'details' for edition data such as pages, action 'similar' for what to read next. Say when a number comes from the catalogue rather than from a copy the user owns, and never present your own picks as if they came from the catalogue; if it came back empty, say so and only then fall back to what you know. Rank its neighbours against the user's ratings and labels and drop the ones that do not fit, since it sorts by shelf, not by taste. Schema:\n{SCHEMA}"
-    )
+    "You answer questions about the user's reading. Reply in the language of the question.".to_string()
 }
 
 fn tools() -> Value {
@@ -122,7 +120,9 @@ fn tools() -> Value {
         "type": "function",
         "function": {
             "name": "query",
-            "description": "Run one read-only SQLite query against the reading tracker and get its rows back.",
+            "description": format!(
+                "Run one read-only SQLite query against the reading tracker and get its rows back, at most 100. Use it for anything about the user's library instead of guessing their data. Timestamps are unix seconds, days are YYYY-MM-DD strings. Schema:\n{SCHEMA}"
+            ),
             "parameters": {
                 "type": "object",
                 "properties": {
