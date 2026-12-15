@@ -12,6 +12,24 @@
   .chat[data-empty] .chat-intro { display: block; }
   .msg { display: flex; flex-direction: column; gap: 10px; }
   .msg-text { font-size: 14px; line-height: 1.65; white-space: pre-wrap; }
+  .msg-rich { white-space: normal; }
+  .msg-rich > * + * { margin-top: 10px; }
+  .msg-rich ul, .msg-rich ol { padding-left: 19px; }
+  .msg-rich li + li { margin-top: 6px; }
+  .msg-rich li > ul, .msg-rich li > ol { margin-top: 6px; }
+  .msg-rich li::marker { color: var(--muted); }
+  .msg-rich strong { font-weight: 600; }
+  .msg-rich h2, .msg-rich h3, .msg-rich h4, .msg-rich h5, .msg-rich h6 { margin-top: 18px; }
+  .msg-rich h2 { font-size: 15px; }
+  .msg-rich h3, .msg-rich h4, .msg-rich h5, .msg-rich h6 { font-size: 14px; }
+  .msg-rich code {
+    font-family: "Geist Mono", ui-monospace, monospace; font-size: 12.5px;
+    background: var(--surface-2); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px;
+  }
+  .msg-rich pre { overflow-x: auto; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px; }
+  .msg-rich pre code { background: none; border: 0; padding: 0; font-size: 12px; line-height: 1.6; }
+  .msg-rich hr { border: 0; border-top: 1px solid var(--line); }
+  .msg-rich blockquote { color: var(--text-2); padding-left: 12px; border-left: 2px solid var(--line); }
   .msg.user { align-self: flex-end; max-width: 84%; background: var(--surface-2); border: 1px solid var(--line); border-radius: 16px; padding: 9px 14px; }
   .msg.agent { width: 100%; }
   .msg.error .msg-text { color: var(--danger); }

@@ -21,6 +21,120 @@
     if (latest) latest.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   };
 
+  const INLINE = /`([^`]+)`|\*\*([^*]+)\*\*|__([^_]+)__|\*([^*\n]+)\*|_([^_\n]+)_|\[([^\]]+)\]\(([^)\s]+)\)/g;
+  const BLOCK = /^\s*(#{1,6}\s|>|[-*+]\s|\d+[.)]\s|\||```|---|\*\*\*|___)/;
+
+  const inline = text => {
+    const frag = document.createDocumentFragment();
+    let at = 0;
+    for (const match of text.matchAll(INLINE)) {
+      if (match.index > at) frag.append(text.slice(at, match.index));
+      at = match.index + match[0].length;
+      const [, code, strong, strongAlt, em, emAlt, label, href] = match;
+      if (code !== undefined) frag.append(el('code', null, code));
+      else if (strong ?? strongAlt) frag.append(nest('strong', inline(strong ?? strongAlt)));
+      else if (em ?? emAlt) frag.append(nest('em', inline(em ?? emAlt)));
+      else if (/^(https?:\/\/|\/)/.test(href)) {
+        const anchor = el('a', null, label);
+        anchor.href = href;
+        if (href.startsWith('http')) {
+          anchor.target = '_blank';
+          anchor.rel = 'noopener noreferrer';
+        }
+        frag.append(anchor);
+      } else frag.append(match[0]);
+    }
+    if (at < text.length) frag.append(text.slice(at));
+    return frag;
+  };
+
+  const nest = (tag, content) => {
+    const node = el(tag);
+    node.append(content);
+    return node;
+  };
+
+  const cells = line => line.trim().replace(/^\||\|$/g, '').split('|').map(cell => cell.trim());
+
+  const piped = (head, rows) => {
+    const wrap = el('div', 'msg-table');
+    const table = el('table');
+    const headRow = el('tr');
+    head.forEach(cell => headRow.append(nest('th', inline(cell))));
+    const body = el('tbody');
+    rows.forEach(row => {
+      const tr = el('tr');
+      head.forEach((_, index) => tr.append(nest('td', inline(row[index] || ''))));
+      body.append(tr);
+    });
+    const thead = el('thead');
+    thead.append(headRow);
+    table.append(thead, body);
+    wrap.append(table);
+    return wrap;
+  };
+
+  const blocks = lines => {
+    const frag = document.createDocumentFragment();
+    let index = 0;
+    while (index < lines.length) {
+      const line = lines[index];
+      const heading = line.match(/^\s*(#{1,6})\s+(.*)$/);
+      if (!line.trim()) {
+        index += 1;
+      } else if (line.trim().startsWith('```')) {
+        const body = [];
+        index += 1;
+        while (index < lines.length && !lines[index].trim().startsWith('```')) body.push(lines[index++]);
+        index += 1;
+        frag.append(nest('pre', el('code', null, body.join('\n'))));
+      } else if (/^\s*\|/.test(line) && /^\s*\|?[\s:|-]*-[\s:|-]*\|/.test(lines[index + 1] || '')) {
+        const head = cells(line);
+        index += 2;
+        const rows = [];
+        while (index < lines.length && /^\s*\|/.test(lines[index])) rows.push(cells(lines[index++]));
+        frag.append(piped(head, rows));
+      } else if (heading) {
+        frag.append(nest(`h${Math.min(heading[1].length + 1, 6)}`, inline(heading[2])));
+        index += 1;
+      } else if (/^\s*(?:---|\*\*\*|___)\s*$/.test(line)) {
+        frag.append(el('hr'));
+        index += 1;
+      } else if (/^\s*>/.test(line)) {
+        const body = [];
+        while (index < lines.length && /^\s*>/.test(lines[index])) body.push(lines[index++].replace(/^\s*>\s?/, ''));
+        frag.append(nest('blockquote', blocks(body)));
+      } else if (/^\s*(\d+[.)]|[-*+])\s+/.test(line)) {
+        const ordered = /^\s*\d+[.)]\s+/.test(line);
+        const pattern = ordered ? /^\s*\d+[.)]\s+(.*)$/ : /^\s*[-*+]\s+(.*)$/;
+        const list = el(ordered ? 'ol' : 'ul');
+        while (index < lines.length) {
+          const item = lines[index].match(pattern);
+          if (!item) break;
+          const li = nest('li', inline(item[1]));
+          index += 1;
+          const rest = [];
+          while (index < lines.length && /^\s{2,}\S/.test(lines[index])) rest.push(lines[index++].slice(2));
+          if (rest.length) li.append(blocks(rest));
+          list.append(li);
+        }
+        frag.append(list);
+      } else {
+        const paragraph = [];
+        do paragraph.push(lines[index++].trim());
+        while (index < lines.length && lines[index].trim() && !BLOCK.test(lines[index]));
+        frag.append(nest('p', inline(paragraph.join(' '))));
+      }
+    }
+    return frag;
+  };
+
+  const prose = text => {
+    const node = el('div', 'msg-text msg-rich');
+    node.append(blocks(text.replace(/\r/g, '').split('\n')));
+    return node;
+  };
+
   const table = (columns, rows, links) => {
     const wrap = el('div', 'msg-table');
     const grid = el('table');
@@ -90,7 +204,7 @@
       }
       wrap.append(query);
     });
-    if (data.answer) wrap.append(el('p', 'msg-text', data.answer));
+    if (data.answer) wrap.append(prose(data.answer));
     const tokens = spent(data.usage);
     if (tokens) wrap.append(tokens);
     return wrap;
