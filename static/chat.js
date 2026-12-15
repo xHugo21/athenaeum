@@ -129,10 +129,9 @@
     return frag;
   };
 
-  const prose = text => {
-    const node = el('div', 'msg-text msg-rich');
+  const fill = (node, text) => {
+    node.textContent = '';
     node.append(blocks(text.replace(/\r/g, '').split('\n')));
-    return node;
   };
 
   const table = (columns, rows, links) => {
@@ -177,42 +176,75 @@
     return el('p', 'msg-cost', `${usage.input.toLocaleString()} in · ${usage.output.toLocaleString()} out`);
   };
 
-  const agent = data => {
-    const wrap = el('div', 'msg agent');
-    if (data.catalogue) {
-      const books = data.catalogue.books || [];
-      const rows = books.map(book => [
-        book.title,
-        book.author,
-        book.rating ? book.rating.toFixed(2) : null,
-        book.votes,
-        book.year ? String(book.year).slice(0, 4).replace(/^0+/, '') || null : null,
-        book.pages,
-      ]);
-      const block = el('details', 'msg-sql');
-      block.append(el('summary', null, `Hardcover: ${data.catalogue.action}`));
-      block.append(table(['title', 'author', 'rating', 'votes', 'year', 'pages'], rows, []));
-      wrap.append(block);
+  const bookRow = book => [
+    book.title,
+    book.author,
+    book.rating ? book.rating.toFixed(2) : null,
+    book.votes,
+    book.year ? String(book.year).slice(0, 4).replace(/^0+/, '') || null : null,
+    book.pages,
+  ];
+
+  const queryBlock = entry => {
+    const block = el('details', 'msg-sql');
+    block.append(el('summary', null, entry.error ? 'SQL · failed' : 'SQL'), el('pre', null, entry.sql));
+    const rows = entry.rows || [];
+    if (entry.error) block.append(el('p', 'msg-capped msg-fail', entry.error));
+    else if (entry.columns?.length) {
+      block.append(table(entry.columns, rows, entry.links || []));
+      if (rows.length === 100) block.append(el('p', 'msg-capped', 'Showing the first 100 rows.'));
     }
-    (data.queries || []).forEach(entry => {
-      const rows = entry.rows || [];
-      const query = el('details', 'msg-sql');
-      query.append(el('summary', null, 'SQL'), el('pre', null, entry.sql));
-      if (entry.columns?.length) {
-        query.append(table(entry.columns, rows, entry.links || []));
-        if (rows.length === 100) query.append(el('p', 'msg-capped', 'Showing the first 100 rows.'));
+    return block;
+  };
+
+  const catalogueBlock = entry => {
+    const block = el('details', 'msg-sql');
+    block.append(el('summary', null, `Hardcover: ${entry.action}`));
+    if (entry.error) block.append(el('p', 'msg-capped msg-fail', entry.error));
+    const books = entry.books || [];
+    if (books.length) block.append(table(['title', 'author', 'rating', 'votes', 'year', 'pages'], books.map(bookRow), []));
+    return block;
+  };
+
+  const follow = () => {
+    const doc = document.documentElement;
+    if (doc.scrollHeight - window.scrollY - window.innerHeight < 200) {
+      log.lastElementChild?.scrollIntoView({ block: 'end' });
+    }
+  };
+
+  const segments = reply => {
+    let open = null;
+    let frame = 0;
+    const close = () => {
+      if (!open) return;
+      open.paint();
+      open = null;
+    };
+    const append = text => {
+      if (!open) {
+        close();
+        const segment = { text: '', paint: null };
+        const node = el('div', 'msg-text msg-rich');
+        segment.paint = () => fill(node, segment.text);
+        reply.append(node);
+        open = segment;
       }
-      wrap.append(query);
-    });
-    if (data.answer) wrap.append(prose(data.answer));
-    const tokens = spent(data.usage);
-    if (tokens) wrap.append(tokens);
-    return wrap;
+      open.text += text;
+      if (!frame) {
+        frame = requestAnimationFrame(() => {
+          frame = 0;
+          if (open) open.paint();
+          follow();
+        });
+      }
+    };
+    return { append, close };
   };
 
   const failure = text => {
-    const wrap = el('div', 'msg agent error');
-    wrap.append(el('p', 'msg-text', text));
+    const wrap = el('div', 'msg agent');
+    wrap.append(el('p', 'msg-text msg-fail', text));
     return wrap;
   };
 
@@ -236,19 +268,70 @@
     const wait = thinking();
     log.append(wait);
     bottom();
+
+    const reply = el('div', 'msg agent');
+    const stream = segments(reply);
+    let seen = false;
+    let answer = '';
+    const reveal = () => {
+      if (seen) return;
+      seen = true;
+      wait.remove();
+      log.append(reply);
+      bottom();
+    };
+    const handle = event => {
+      reveal();
+      if (event.type === 'answer') {
+        answer += event.text;
+        stream.append(event.text);
+      } else if (event.type === 'query' || event.type === 'catalogue') {
+        stream.close();
+        reply.append(event.type === 'query' ? queryBlock(event) : catalogueBlock(event));
+        follow();
+      } else if (event.type === 'usage') {
+        const cost = spent(event);
+        if (cost) reply.append(cost);
+      } else if (event.type === 'error') {
+        stream.close();
+        reply.append(el('p', 'msg-text msg-fail', event.message));
+      }
+    };
+
     try {
       const response = await fetch('/chat', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ q: question, turns }),
       });
-      const data = await response.json();
-      wait.remove();
-      if (data.error) {
-        log.append(failure(data.error));
-      } else {
-        log.append(agent(data));
-        turns.push({ q: question, answer: data.answer || '' });
+      if (!response.ok || !response.body) throw new Error('no stream');
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        let cut;
+        while ((cut = buffer.indexOf('\n\n')) >= 0) {
+          const line = buffer.slice(0, cut).split('\n').find(row => row.startsWith('data:'));
+          buffer = buffer.slice(cut + 2);
+          if (!line) continue;
+          let event;
+          try {
+            event = JSON.parse(line.slice(5).trim());
+          } catch {
+            continue;
+          }
+          handle(event);
+        }
+      }
+      stream.close();
+      if (!seen) {
+        wait.remove();
+        log.append(failure('The answer never arrived. Try again.'));
+      } else if (answer) {
+        turns.push({ q: question, answer });
       }
     } catch {
       wait.remove();

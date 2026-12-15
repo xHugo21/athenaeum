@@ -1,8 +1,15 @@
+use std::convert::Infallible;
+use std::time::Duration;
+
 use axum::extract::State;
 use axum::http::{HeaderMap, Uri};
-use axum::response::{Html, Json};
+use axum::response::sse::{Event, KeepAlive, Sse};
+use axum::response::{Html, IntoResponse, Json, Response};
 use serde::Deserialize;
 use serde_json::{json, Value};
+use tokio::sync::mpsc::{self, Sender};
+use tokio_stream::wrappers::ReceiverStream;
+use tokio_stream::StreamExt;
 
 use crate::app::AppState;
 use crate::auth::{request_ctx, session_active};
@@ -41,17 +48,23 @@ pub async fn page(State(state): State<AppState>, uri: Uri, headers: HeaderMap) -
     Html(templates::render(&state.env, "chat.html", context))
 }
 
-pub async fn ask(Json(request): Json<AskRequest>) -> Json<Value> {
-    let question = request.q.trim().to_string();
+pub async fn ask(Json(request): Json<AskRequest>) -> Response {
+    let (tx, rx) = mpsc::channel(256);
+    tokio::spawn(start(request.q.trim().to_string(), request.turns, tx));
+    let events = ReceiverStream::new(rx)
+        .map(|event| Ok::<_, Infallible>(Event::default().data(event.to_string())));
+    Sse::new(events).keep_alive(KeepAlive::default()).into_response()
+}
+
+async fn start(question: String, turns: Vec<Turn>, tx: Sender<Value>) {
     if question.is_empty() {
-        return Json(json!({ "error": "Ask something first." }));
+        return stop(&tx, "Ask something first.").await;
     }
     if !config::ai_enabled() {
-        return Json(json!({ "error": "The AI endpoint is not configured. Set ATHENAEUM_AI_URL, ATHENAEUM_AI_MODEL and ATHENAEUM_AI_API_KEY, then restart." }));
+        return stop(&tx, "The AI endpoint is not configured. Set ATHENAEUM_AI_URL, ATHENAEUM_AI_MODEL and ATHENAEUM_AI_API_KEY, then restart.").await;
     }
-    let turns: Vec<&Turn> = request.turns.iter().rev().take(MAX_TURNS).collect::<Vec<_>>().into_iter().rev().collect();
-
     let mut messages = vec![json!({"role": "system", "content": system_prompt()})];
+    let turns: Vec<&Turn> = turns.iter().rev().take(MAX_TURNS).collect::<Vec<_>>().into_iter().rev().collect();
     for turn in &turns {
         if !turn.q.is_empty() && !turn.answer.is_empty() {
             messages.push(json!({"role": "user", "content": clip(&turn.q, 300)}));
@@ -60,55 +73,43 @@ pub async fn ask(Json(request): Json<AskRequest>) -> Json<Value> {
     }
     messages.push(json!({"role": "user", "content": question}));
 
-    let mut answer = None;
-    let mut queries: Vec<(String, Vec<String>, Vec<Vec<Value>>)> = Vec::new();
-    let mut recommended: Option<(String, String, Vec<Value>)> = None;
+    let mut found = false;
     let mut input = 0;
     let mut output = 0;
+    let mut answered = false;
     for _ in 0..MAX_STEPS {
-        let (message, step_in, step_out) = match chat(&messages).await {
+        let (content, calls, step_in, step_out) = match streamed(&messages, &tx).await {
             Ok(reply) => reply,
-            Err(error) => return Json(json!({ "error": error })),
+            Err(error) => return stop(&tx, &error).await,
         };
         input += step_in;
         output += step_out;
-        let calls = message["tool_calls"].as_array().cloned().unwrap_or_default();
-        let content = message["content"].as_str().unwrap_or_default().trim().to_string();
         if calls.is_empty() {
-            answer = (!content.is_empty()).then_some(content);
+            if content.trim().is_empty() {
+                return stop(&tx, "The AI answered with nothing. Try asking again.").await;
+            }
+            answered = true;
             break;
         }
-        messages.push(json!({"role": "assistant", "content": message["content"], "tool_calls": calls}));
+        let said = (!content.is_empty()).then(|| json!(content));
+        messages.push(json!({"role": "assistant", "content": said, "tool_calls": calls}));
         for call in &calls {
-            let (payload, query) = run_tool(call, &mut recommended).await;
-            if let Some(query) = query {
-                if queries.last().map(|last| last.0.as_str()) != Some(query.0.as_str()) {
-                    queries.push(query);
-                }
+            let (payload, event) = run_tool(call, &mut found).await;
+            if let Some(event) = event {
+                tx.send(event).await.ok();
             }
             messages.push(json!({"role": "tool", "tool_call_id": call["id"], "content": payload}));
         }
     }
+    if !answered {
+        return stop(&tx, "The AI ran out of queries without answering. Try asking something narrower.").await;
+    }
+    tx.send(json!({"type": "usage", "input": input, "output": output})).await.ok();
+    tx.send(json!({"type": "done"})).await.ok();
+}
 
-    let Some(answer) = answer else {
-        return Json(json!({ "error": "The AI ran out of queries without answering. Try asking something narrower." }));
-    };
-    let queries: Vec<Value> = queries
-        .iter()
-        .map(|(sql, columns, rows)| {
-            json!({ "sql": sql, "columns": columns, "rows": rows, "links": book_links(sql, columns) })
-        })
-        .collect();
-    let catalogue = match recommended {
-        Some((action, book, books)) => json!({ "action": action, "book": book, "books": books }),
-        None => Value::Null,
-    };
-    Json(json!({
-        "answer": answer,
-        "queries": queries,
-        "catalogue": catalogue,
-        "usage": { "input": input, "output": output },
-    }))
+async fn stop(tx: &Sender<Value>, message: &str) {
+    tx.send(json!({"type": "error", "message": message})).await.ok();
 }
 
 fn system_prompt() -> String {
@@ -152,54 +153,55 @@ fn tools() -> Value {
     json!(list)
 }
 
-async fn run_tool(
-    call: &Value,
-    recommended: &mut Option<(String, String, Vec<Value>)>,
-) -> (String, Option<(String, Vec<String>, Vec<Vec<Value>>)>) {
+async fn run_tool(call: &Value, found: &mut bool) -> (String, Option<Value>) {
     let arguments = match &call["function"]["arguments"] {
         Value::String(text) => serde_json::from_str(text).unwrap_or(Value::Null),
         arguments => arguments.clone(),
     };
     if call["function"]["name"].as_str() == Some("hardcover") {
-        return (lookup(&arguments, recommended).await, None);
+        return lookup(&arguments, found).await;
     }
     let sql = arguments["sql"].as_str().unwrap_or_default().trim().to_string();
     if !is_safe_select(&sql) {
-        return (json!({"error": "Not runnable here. Pass one SELECT (or WITH ... SELECT) statement, without a semicolon."}).to_string(), None);
+        let message = "Not runnable here. Pass one SELECT (or WITH ... SELECT) statement, without a semicolon.";
+        return (json!({ "error": message }).to_string(), Some(json!({"type": "query", "sql": sql, "error": message})));
     }
     match run_query(&sql) {
-        Ok((columns, rows)) => (tool_payload(&columns, &rows).to_string(), Some((sql, columns, rows))),
-        Err(error) => (json!({ "error": error.to_string() }).to_string(), None),
+        Ok((columns, rows)) => {
+            let payload = tool_payload(&columns, &rows).to_string();
+            let links = book_links(&sql, &columns);
+            (payload, Some(json!({"type": "query", "sql": sql, "columns": columns, "rows": rows, "links": links})))
+        }
+        Err(error) => {
+            let message = error.to_string();
+            (json!({ "error": message }).to_string(), Some(json!({"type": "query", "sql": sql, "error": message})))
+        }
     }
 }
 
-async fn lookup(arguments: &Value, found: &mut Option<(String, String, Vec<Value>)>) -> String {
-    if found.is_some() {
-        return json!({ "error": "One catalogue lookup per answer. Work with what you already have." }).to_string();
+async fn lookup(arguments: &Value, found: &mut bool) -> (String, Option<Value>) {
+    if *found {
+        return (json!({ "error": "One catalogue lookup per answer. Work with what you already have." }).to_string(), None);
     }
     let book = arguments["book"].as_str().unwrap_or_default().trim().to_string();
     if book.is_empty() {
-        return json!({ "error": "Pass the title of the book to look up." }).to_string();
+        return (json!({ "error": "Pass the title of the book to look up." }).to_string(), None);
     }
+    *found = true;
     let action = arguments["action"].as_str().unwrap_or("similar").to_string();
+    let empty = Some(json!({"type": "catalogue", "action": action, "book": book, "error": "The catalogue has nothing for that title."}));
     if action == "details" {
         return match hardcover::details(&book).await {
             Some(detail) => {
-                let rows = vec![detail.clone()];
-                let payload = json!({ "book": detail }).to_string();
-                *found = Some((action, book, rows));
-                payload
+                let books = vec![detail.clone()];
+                (json!({ "book": detail }).to_string(), Some(json!({"type": "catalogue", "action": action, "book": book, "books": books})))
             }
-            None => nothing_in_the_catalogue(),
+            None => (nothing_in_the_catalogue(), empty),
         };
     }
     match hardcover::similar(&book).await {
-        Some(books) => {
-            let payload = json!({ "books": books }).to_string();
-            *found = Some((action, book, books));
-            payload
-        }
-        None => nothing_in_the_catalogue(),
+        Some(books) => (json!({ "books": books }).to_string(), Some(json!({"type": "catalogue", "action": action, "book": book, "books": books}))),
+        None => (nothing_in_the_catalogue(), empty),
     }
 }
 
@@ -281,41 +283,99 @@ pub fn run_query(sql: &str) -> rusqlite::Result<(Vec<String>, Vec<Vec<Value>>)> 
     Ok((columns, out))
 }
 
-async fn chat(messages: &[Value]) -> Result<(Value, i64, i64), String> {
+async fn streamed(messages: &[Value], tx: &Sender<Value>) -> Result<(String, Vec<Value>, i64, i64), String> {
     let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(60))
+        .timeout(Duration::from_secs(300))
         .build()
         .map_err(|error| format!("The AI endpoint is unreachable: {error}"))?;
     let mut request = client
         .post(crate::api::upstream(&config::ai_url()))
-        .json(&json!({"model": config::ai_model(), "messages": messages, "tools": tools()}));
+        .json(&json!({
+            "model": config::ai_model(),
+            "messages": messages,
+            "tools": tools(),
+            "stream": true,
+            "stream_options": { "include_usage": true },
+        }));
     let key = config::ai_api_key();
     if !key.is_empty() {
         request = request.bearer_auth(key);
     }
-    let response = request
+    let mut response = request
         .send()
         .await
         .map_err(|error| format!("The AI endpoint is unreachable: {error}"))?;
     let status = response.status();
-    let body: Value = response
-        .json()
-        .await
-        .map_err(|error| format!("The AI endpoint returned invalid JSON: {error}"))?;
     if !status.is_success() {
-        let message = body.pointer("/message")
-            .or_else(|| body.pointer("/detail"))
-            .or_else(|| body.pointer("/error/message"))
-            .or_else(|| body.pointer("/error"))
+        let body = response.text().await.unwrap_or_default();
+        let parsed: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
+        let message = parsed.pointer("/message")
+            .or_else(|| parsed.pointer("/detail"))
+            .or_else(|| parsed.pointer("/error/message"))
+            .or_else(|| parsed.pointer("/error"))
             .and_then(Value::as_str)
             .map(str::to_string)
-            .unwrap_or_else(|| body.to_string());
+            .unwrap_or(body);
         return Err(format!("The AI endpoint returned {status}: {message}"));
     }
-    body.pointer("/choices/0/message")
-        .cloned()
-        .map(|message| (message, tokens(&body, "prompt_tokens", "input_tokens"), tokens(&body, "completion_tokens", "output_tokens")))
-        .ok_or_else(|| "The AI response did not contain an answer.".to_string())
+
+    let mut buffer = String::new();
+    let mut content = String::new();
+    let mut calls: Vec<Value> = Vec::new();
+    let mut input = 0;
+    let mut output = 0;
+    while let Some(chunk) = response
+        .chunk()
+        .await
+        .map_err(|error| format!("The AI stream broke: {error}"))?
+    {
+        buffer.push_str(&String::from_utf8_lossy(&chunk));
+        while let Some(end) = buffer.find('\n') {
+            let line = buffer[..end].trim_end_matches('\r').to_string();
+            buffer.drain(..=end);
+            let Some(data) = line.trim().strip_prefix("data:") else { continue };
+            let Ok(delta) = serde_json::from_str::<Value>(data.trim()) else { continue };
+            if delta.get("usage").is_some_and(|usage| !usage.is_null()) {
+                input = tokens(&delta, "prompt_tokens", "input_tokens");
+                output = tokens(&delta, "completion_tokens", "output_tokens");
+            }
+            let delta = delta.pointer("/choices/0/delta").cloned().unwrap_or(Value::Null);
+            if let Some(text) = delta.get("content").and_then(Value::as_str) {
+                if !text.is_empty() {
+                    content.push_str(text);
+                    tx.send(json!({"type": "answer", "text": text})).await.ok();
+                }
+            }
+            if let Some(parts) = delta.get("tool_calls").and_then(Value::as_array) {
+                for part in parts {
+                    merge(&mut calls, part);
+                }
+            }
+        }
+    }
+    Ok((content, calls, input, output))
+}
+
+fn merge(calls: &mut Vec<Value>, part: &Value) {
+    let index = part["index"].as_u64().unwrap_or(0) as usize;
+    while calls.len() <= index {
+        calls.push(json!({"id": "", "type": "function", "function": {"name": "", "arguments": ""}}));
+    }
+    let call = &mut calls[index];
+    if let Some(id) = part["id"].as_str() {
+        if !id.is_empty() {
+            call["id"] = json!(id);
+        }
+    }
+    if let Some(name) = part.pointer("/function/name").and_then(Value::as_str) {
+        if !name.is_empty() {
+            call["function"]["name"] = json!(name);
+        }
+    }
+    if let Some(piece) = part.pointer("/function/arguments").and_then(Value::as_str) {
+        let joined = format!("{}{}", call["function"]["arguments"].as_str().unwrap_or_default(), piece);
+        call["function"]["arguments"] = json!(joined);
+    }
 }
 
 fn tokens(body: &Value, first: &str, second: &str) -> i64 {

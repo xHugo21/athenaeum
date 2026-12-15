@@ -23,6 +23,7 @@ const PAGES: &str = "how many pages is don quixote";
 const PAGES_ANSWER: &str = "The catalogue lists Don Quixote at 863 pages.";
 const RECOMMENDED: &str = "Try The Fifth Season, by N. K. Jemisin.";
 const NEIGHBOUR: &str = "The Fifth Season";
+const NOTE: &str = "Checking your shelf, then your queue.";
 
 fn tool_call(sql: &str) -> Value {
     json!({
@@ -121,7 +122,9 @@ fn reply(body: &str) -> Option<Value> {
         return Some(json!({ "role": "assistant", "content": GREETING }));
     }
     if question == MULTI {
-        return Some(tool_call(BOOKS_SQL));
+        let mut call = tool_call(BOOKS_SQL);
+        call["content"] = json!(NOTE);
+        return Some(call);
     }
     if question == RECOMMEND {
         if !offers(&parsed, "hardcover") {
@@ -136,6 +139,49 @@ fn reply(body: &str) -> Option<Value> {
         return Some(catalogue_call("details", "don quixote cervantes"));
     }
     Some(tool_call(GOOD_SQL))
+}
+
+fn halves(text: &str) -> (&str, &str) {
+    let mut cut = text.len() / 2;
+    while cut > 0 && !text.is_char_boundary(cut) {
+        cut -= 1;
+    }
+    text.split_at(cut)
+}
+
+fn stream_of(message: &Value, usage: Value) -> String {
+    let mut chunks: Vec<Value> = Vec::new();
+    if let Some(content) = message["content"].as_str() {
+        let (head, tail) = halves(content);
+        for piece in [head, tail] {
+            chunks.push(json!({ "choices": [{ "delta": { "content": piece } }] }));
+        }
+    }
+    if let Some(calls) = message["tool_calls"].as_array() {
+        for (index, call) in calls.iter().enumerate() {
+            chunks.push(json!({ "choices": [{ "delta": { "tool_calls": [{
+                "index": index,
+                "id": call["id"],
+                "type": "function",
+                "function": { "name": call["function"]["name"], "arguments": "" }
+            }] } }] }));
+            let arguments = call["function"]["arguments"].as_str().unwrap_or_default();
+            let (head, tail) = halves(arguments);
+            for piece in [head, tail] {
+                chunks.push(json!({ "choices": [{ "delta": { "tool_calls": [{
+                    "index": index,
+                    "function": { "arguments": piece }
+                }] } }] }));
+            }
+        }
+    }
+    chunks.push(json!({ "choices": [], "usage": usage }));
+    let mut body = String::new();
+    for chunk in chunks {
+        body.push_str(&format!("data: {chunk}\n\n"));
+    }
+    body.push_str("data: [DONE]\n\n");
+    body
 }
 
 async fn spawn_ai() -> String {
@@ -190,11 +236,11 @@ async fn spawn_ai() -> String {
                 } else {
                     json!({ "prompt_tokens": 200, "completion_tokens": 20 })
                 };
-                let json = json!({ "choices": [{ "message": message }], "usage": usage }).to_string();
+                let stream = stream_of(&message, usage);
                 let response = format!(
-                    "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{}",
-                    json.len(),
-                    json
+                    "HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{}",
+                    stream.len(),
+                    stream
                 );
                 socket.write_all(response.as_bytes()).await.ok();
             });
@@ -203,7 +249,19 @@ async fn spawn_ai() -> String {
     format!("http://{addr}")
 }
 
-async fn ask(router: &axum::Router, body: Value) -> Value {
+fn events(bytes: &[u8]) -> Vec<Value> {
+    String::from_utf8_lossy(bytes)
+        .split("\n\n")
+        .filter_map(|record| {
+            record
+                .trim()
+                .strip_prefix("data:")
+                .and_then(|data| serde_json::from_str(data.trim()).ok())
+        })
+        .collect()
+}
+
+async fn ask(router: &axum::Router, body: Value) -> Vec<Value> {
     let response = router
         .clone()
         .oneshot(
@@ -217,8 +275,38 @@ async fn ask(router: &axum::Router, body: Value) -> Value {
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
-    let bytes = response.into_body().collect().await.unwrap().to_bytes();
-    serde_json::from_slice(&bytes).unwrap()
+    let kind = response.headers()[header::CONTENT_TYPE].to_str().unwrap().to_string();
+    assert!(kind.starts_with("text/event-stream"), "the answer streams: {kind}");
+    events(&response.into_body().collect().await.unwrap().to_bytes())
+}
+
+fn of_type<'a>(events: &'a [Value], kind: &str) -> Vec<&'a Value> {
+    events.iter().filter(|event| event["type"] == kind).collect()
+}
+
+fn answer(events: &[Value]) -> String {
+    of_type(events, "answer")
+        .iter()
+        .filter_map(|event| event["text"].as_str())
+        .collect()
+}
+
+fn shape(events: &[Value]) -> Vec<String> {
+    let mut kinds: Vec<String> = Vec::new();
+    for event in events {
+        let kind = event["type"].as_str().unwrap_or("?").to_string();
+        if !(kind == "answer" || kind == "reasoning") || kinds.last() != Some(&kind) {
+            kinds.push(kind);
+        }
+    }
+    kinds
+}
+
+fn usage(events: &[Value]) -> (i64, i64) {
+    of_type(events, "usage")
+        .iter()
+        .map(|event| (event["input"].as_i64().unwrap_or(0), event["output"].as_i64().unwrap_or(0)))
+        .fold((0, 0), |(a, b), (c, d)| (a + c, b + d))
 }
 
 #[tokio::test]
@@ -260,61 +348,78 @@ async fn chat_queries_through_a_tool_and_keeps_the_thread() {
     assert!(!page.contains("AI endpoint is not configured"));
 
     let first = ask(&router, json!({ "q": FIRST })).await;
-    assert!(first["error"].is_null(), "{first}");
-    assert_eq!(first["answer"], ANSWER);
-    assert_eq!(
-        first["queries"],
-        json!([{ "sql": GOOD_SQL, "columns": ["title", "rating"], "rows": [["Piranesi", 4.5]], "links": [] }])
-    );
-    assert!(first["catalogue"].is_null(), "no lookup when the answer came from SQL");
-    assert_eq!(first["usage"]["input"], 300, "two calls: the tool round and the answer");
-    assert_eq!(first["usage"]["output"], 30);
+    assert!(of_type(&first, "error").is_empty(), "{first:?}");
+    assert_eq!(answer(&first), ANSWER, "the answer arrives as content deltas");
+    assert_eq!(shape(&first), ["query", "answer", "usage", "done"], "{first:?}");
+    let ran = of_type(&first, "query");
+    assert_eq!(ran.len(), 1);
+    assert_eq!(ran[0]["sql"], GOOD_SQL);
+    assert_eq!(ran[0]["columns"], json!(["title", "rating"]));
+    assert_eq!(ran[0]["rows"], json!([["Piranesi", 4.5]]));
+    assert_eq!(ran[0]["links"], json!([]));
+    assert_eq!(usage(&first), (300, 30), "two calls: the tool round and the answer");
 
-    let fixed = ask(&router, json!({ "q": BROKEN })).await;
-    assert!(fixed["error"].is_null(), "{fixed}");
-    assert_eq!(fixed["answer"], ANSWER);
-    assert_eq!(fixed["queries"][0]["sql"], GOOD_SQL, "the model retries after the query error comes back");
+    let broken = ask(&router, json!({ "q": BROKEN })).await;
+    assert!(of_type(&broken, "error").is_empty(), "{broken:?}");
+    assert_eq!(answer(&broken), ANSWER);
+    let tried = of_type(&broken, "query");
+    assert_eq!(tried.len(), 2, "both the failed query and the retry reach the client");
+    assert_eq!(tried[0]["sql"], "SELECT nope FROM books");
+    assert!(tried[0]["error"].as_str().is_some_and(|message| message.contains("nope")), "{broken:?}");
+    assert_eq!(tried[1]["sql"], GOOD_SQL, "the model retries after the query error comes back");
+    assert_eq!(shape(&broken), ["query", "query", "answer", "usage", "done"]);
 
     let multi = ask(&router, json!({ "q": MULTI })).await;
-    assert!(multi["error"].is_null(), "{multi}");
-    assert_eq!(multi["queries"].as_array().unwrap().len(), 2, "every query it ran, not just the last");
-    assert_eq!(multi["queries"][0]["sql"], BOOKS_SQL);
-    assert_eq!(multi["queries"][0]["links"], json!(["id"]), "books rows link to the book page");
-    assert_eq!(multi["queries"][1]["sql"], TBR_SQL);
-    assert_eq!(multi["queries"][1]["links"], json!([]), "a tbr id is not a book id");
+    assert!(of_type(&multi, "error").is_empty(), "{multi:?}");
+    assert_eq!(
+        shape(&multi),
+        ["answer", "query", "query", "answer", "usage", "done"],
+        "the words it wrote, then each query in the order it ran, then the rest of the answer"
+    );
+    let ran = of_type(&multi, "query");
+    assert_eq!(ran.len(), 2, "every query it ran, not just the last");
+    assert_eq!(ran[0]["sql"], BOOKS_SQL);
+    assert_eq!(ran[0]["links"], json!(["id"]), "books rows link to the book page");
+    assert_eq!(ran[1]["sql"], TBR_SQL);
+    assert_eq!(ran[1]["links"], json!([]), "a tbr id is not a book id");
+    assert_eq!(answer(&multi), format!("{NOTE}{ANSWER}"), "text before and after the tools both land");
 
     let recommend = ask(&router, json!({ "q": RECOMMEND })).await;
-    assert!(recommend["error"].is_null(), "{recommend}");
-    assert_eq!(recommend["answer"], RECOMMENDED);
-    assert_eq!(recommend["queries"], json!([]), "a recommendation is not SQL");
-    assert_eq!(recommend["catalogue"]["action"], "similar");
-    assert_eq!(recommend["catalogue"]["book"], "piranesi susanna clarke");
-    assert_eq!(recommend["catalogue"]["books"][0]["title"], "Middlemarch", "the catalogue order wins: 11 came first");
-    assert_eq!(recommend["catalogue"]["books"][1]["title"], NEIGHBOUR);
-    assert_eq!(recommend["catalogue"]["books"][1]["author"], "N. K. Jemisin");
-    assert_eq!(recommend["catalogue"]["books"].as_array().unwrap().len(), 2, "the 2-vote stub is dropped");
+    assert!(of_type(&recommend, "error").is_empty(), "{recommend:?}");
+    assert_eq!(answer(&recommend), RECOMMENDED);
+    assert!(of_type(&recommend, "query").is_empty(), "a recommendation is not SQL");
+    let looked = of_type(&recommend, "catalogue");
+    assert_eq!(looked.len(), 1);
+    assert_eq!(looked[0]["action"], "similar");
+    assert_eq!(looked[0]["book"], "piranesi susanna clarke");
+    assert_eq!(looked[0]["books"][0]["title"], "Middlemarch", "the catalogue order wins: 11 came first");
+    assert_eq!(looked[0]["books"][1]["title"], NEIGHBOUR);
+    assert_eq!(looked[0]["books"][1]["author"], "N. K. Jemisin");
+    assert_eq!(looked[0]["books"].as_array().unwrap().len(), 2, "the 2-vote stub is dropped");
+    assert_eq!(shape(&recommend), ["catalogue", "answer", "usage", "done"]);
 
     let pages = ask(&router, json!({ "q": PAGES })).await;
-    assert!(pages["error"].is_null(), "{pages}");
-    assert_eq!(pages["answer"], PAGES_ANSWER);
-    assert_eq!(pages["catalogue"]["action"], "details");
-    assert_eq!(pages["catalogue"]["books"][0]["pages"], 863);
-    assert_eq!(pages["catalogue"]["books"][0]["author"], "Miguel de Cervantes");
+    assert!(of_type(&pages, "error").is_empty(), "{pages:?}");
+    assert_eq!(answer(&pages), PAGES_ANSWER);
+    assert_eq!(of_type(&pages, "catalogue")[0]["action"], "details");
+    assert_eq!(of_type(&pages, "catalogue")[0]["books"][0]["pages"], 863);
+    assert_eq!(of_type(&pages, "catalogue")[0]["books"][0]["author"], "Miguel de Cervantes");
 
     let chatty = ask(&router, json!({ "q": CHATTY })).await;
-    assert!(chatty["error"].is_null(), "{chatty}");
-    assert_eq!(chatty["answer"], GREETING);
-    assert_eq!(chatty["queries"], json!([]), "no query when the model answers directly");
-    assert_eq!(chatty["usage"]["input"], 200, "one call, no tool round");
+    assert!(of_type(&chatty, "error").is_empty(), "{chatty:?}");
+    assert_eq!(answer(&chatty), GREETING);
+    assert!(of_type(&chatty, "query").is_empty(), "no query when the model answers directly");
+    assert_eq!(shape(&chatty), ["answer", "usage", "done"]);
+    assert_eq!(usage(&chatty), (200, 20), "one call, no tool round");
 
     let second = ask(
         &router,
         json!({
             "q": SECOND,
-            "turns": [{ "q": FIRST, "answer": first["answer"] }],
+            "turns": [{ "q": FIRST, "answer": answer(&first) }],
         }),
     )
     .await;
-    assert!(second["error"].is_null(), "{second}");
-    assert_eq!(second["answer"], ANSWER);
+    assert!(of_type(&second, "error").is_empty(), "{second:?}");
+    assert_eq!(answer(&second), ANSWER);
 }
