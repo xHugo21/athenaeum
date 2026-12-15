@@ -76,7 +76,6 @@ pub async fn search(Query(params): Query<HashMap<String, String>>) -> Response {
         return axum::Json(Value::Array(Vec::new())).into_response();
     }
     let lang = get("lang");
-    let source = get("source");
     let text = get("text");
     let isbn = clean_isbn(&q);
     let stripped: String = q.chars().filter(|c| !c.is_whitespace() && *c != '-').collect();
@@ -84,10 +83,7 @@ pub async fn search(Query(params): Query<HashMap<String, String>>) -> Response {
         && (isbn.len() == 10 || isbn.len() == 13)
         && stripped.to_lowercase() == isbn.to_lowercase();
 
-    let results = if source == "gb" {
-        let query = if isbn_query { format!("isbn:{isbn}") } else { q.clone() };
-        google_books_search(&query, &lang).await
-    } else if isbn_query {
+    let results = if isbn_query {
         openlibrary_isbn(&isbn).await
     } else {
         openlibrary_search(&q, &lang).await
@@ -210,7 +206,6 @@ async fn openlibrary_isbn(isbn: &str) -> Vec<Value> {
         return Vec::new();
     }
     vec![json!({
-        "source": "Open Library",
         "isbn": isbn,
         "cover": format!("https://covers.openlibrary.org/b/isbn/{isbn}-M.jpg?default=false"),
         "title": meta["title"],
@@ -294,117 +289,12 @@ pub fn parse_openlibrary_search(body: &[u8]) -> Vec<Value> {
         };
         let author = doc.author_name.join(", ");
         out.push(json!({
-            "source": "Open Library",
             "title": title,
             "author": author,
             "isbn": isbn,
             "pages": doc.number_of_pages_median,
             "publisher": Value::Null,
             "year": doc.first_publish_year,
-            "cover": cover,
-        }));
-    }
-    out
-}
-
-#[derive(Deserialize)]
-struct GbVolumes {
-    #[serde(default)]
-    items: Vec<GbItem>,
-}
-
-#[derive(Deserialize)]
-struct GbItem {
-    #[serde(default)]
-    #[serde(rename = "volumeInfo")]
-    volume_info: GbInfo,
-}
-
-#[derive(Default, Deserialize)]
-struct GbInfo {
-    #[serde(default)]
-    title: Option<String>,
-    #[serde(default)]
-    #[serde(rename = "industryIdentifiers")]
-    industry_identifiers: Vec<GbIdentifier>,
-    #[serde(default)]
-    #[serde(rename = "imageLinks")]
-    image_links: GbImages,
-    #[serde(default)]
-    authors: Vec<String>,
-    #[serde(default)]
-    #[serde(rename = "publishedDate")]
-    published_date: Option<String>,
-    #[serde(default)]
-    #[serde(rename = "pageCount")]
-    page_count: Option<i64>,
-    #[serde(default)]
-    publisher: Option<String>,
-}
-
-#[derive(Deserialize)]
-struct GbIdentifier {
-    #[serde(rename = "type")]
-    kind: String,
-    #[serde(default)]
-    identifier: String,
-}
-
-#[derive(Default, Deserialize)]
-struct GbImages {
-    #[serde(default)]
-    thumbnail: Option<String>,
-}
-
-pub async fn google_books_search(query: &str, lang: &str) -> Vec<Value> {
-    let key = std::env::var("GOOGLE_BOOKS_API_KEY").unwrap_or_default();
-    let mut params = vec![("q", query), ("maxResults", "15")];
-    if !key.is_empty() {
-        params.push(("key", key.as_str()));
-    }
-    if !lang.is_empty() {
-        params.push(("langRestrict", lang));
-    }
-    let Some(body) = fetch("https://www.googleapis.com/books/v1/volumes", &params).await else {
-        return Vec::new();
-    };
-    parse_google_volumes(&body)
-}
-
-pub fn parse_google_volumes(body: &[u8]) -> Vec<Value> {
-    let Ok(volumes) = serde_json::from_slice::<GbVolumes>(body) else {
-        return Vec::new();
-    };
-    let mut out = Vec::new();
-    for item in volumes.items {
-        let info = item.volume_info;
-        let Some(title) = info.title else {
-            continue;
-        };
-        let isbn = info
-            .industry_identifiers
-            .iter()
-            .find(|identifier| identifier.kind == "ISBN_13")
-            .map(|identifier| identifier.identifier.clone())
-            .unwrap_or_default();
-        let cover = info
-            .image_links
-            .thumbnail
-            .unwrap_or_default()
-            .replace("http://", "https://");
-        let year = info
-            .published_date
-            .as_deref()
-            .map(|value| value.chars().take(4).collect::<String>())
-            .filter(|value| !value.is_empty());
-        out.push(json!({
-            "source": "Google Books",
-            "title": title,
-            "author": info.authors.join(", "),
-            "isbn": isbn,
-            "pages": info.page_count,
-            "publisher": info.publisher,
-            "year": year,
             "cover": cover,
         }));
     }

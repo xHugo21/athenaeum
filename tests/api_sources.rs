@@ -1,4 +1,4 @@
-use athenaeum::api::{parse_google_volumes, parse_metadata, parse_openlibrary_search};
+use athenaeum::api::{parse_metadata, parse_openlibrary_search};
 
 #[test]
 fn openlibrary_metadata_maps_the_fields() {
@@ -46,35 +46,3 @@ fn openlibrary_search_keeps_docs_with_a_title() {
     assert!(results[0]["year"].is_null());
 }
 
-#[test]
-fn google_volumes_prefer_isbn13_and_https_covers() {
-    let body = r#"{"items": [
-        {"volumeInfo": {
-            "title": "The Left Hand of Darkness",
-            "authors": ["Ursula K. Le Guin"],
-            "industryIdentifiers": [
-                {"type": "ISBN_10", "identifier": "0441472396"},
-                {"type": "ISBN_13", "identifier": "9780441472398"}
-            ],
-            "imageLinks": {"thumbnail": "http://books.google.com/cover"},
-            "publishedDate": "1969-03-01",
-            "pageCount": 304,
-            "publisher": "Ace Books"
-        }},
-        {"volumeInfo": {"authors": []}}
-    ]}"#;
-    let results = parse_google_volumes(body.as_bytes());
-    assert_eq!(results.len(), 1);
-    assert_eq!(results[0]["isbn"], "9780441472398");
-    assert_eq!(results[0]["cover"], "https://books.google.com/cover");
-    assert_eq!(results[0]["year"], "1969");
-    assert_eq!(results[0]["pages"], 304);
-    assert_eq!(results[0]["publisher"], "Ace Books");
-
-    let no_isbn = br#"{"items": [{"volumeInfo": {"title": "T"}}]}"#;
-    let results = parse_google_volumes(no_isbn);
-    assert_eq!(results[0]["isbn"], "");
-    assert_eq!(results[0]["cover"], "");
-    assert!(results[0]["year"].is_null());
-    assert_eq!(parse_google_volumes(b"{}").len(), 0);
-}

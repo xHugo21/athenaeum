@@ -35,7 +35,6 @@
     const form = root.querySelector('[data-isbn-form]');
     const q = root.querySelector('[data-isbn-q]');
     const lang = root.querySelector('[data-isbn-lang]');
-    const source = root.querySelector('[data-isbn-source]');
     const spinner = root.querySelector('[data-isbn-spinner]');
     const results = root.querySelector('[data-isbn-results]');
     const pager = root.querySelector('[data-isbn-pager]');
@@ -64,7 +63,7 @@
       results.replaceChildren();
       spinner.hidden = false;
       try {
-        const r = await fetch(`/api/search?q=${encodeURIComponent(query)}&lang=${encodeURIComponent(lang.value)}&source=${encodeURIComponent(source.value)}&text=1`);
+        const r = await fetch(`/api/search?q=${encodeURIComponent(query)}&lang=${encodeURIComponent(lang.value)}&text=1`);
         spinner.hidden = true;
         items = await r.json();
         page = 0;
@@ -103,12 +102,8 @@
       const mine = ++seq;
       say('Looking up…');
       try {
-        const search = async source => {
-          const r = await fetch(`/api/search?q=${encodeURIComponent(isbn)}&source=${source}`);
-          return r.json();
-        };
-        let results = await search('ol');
-        if (!results.length) results = await search('gb');
+        const r = await fetch(`/api/search?q=${encodeURIComponent(isbn)}`);
+        const results = await r.json();
         if (mine !== seq) return;
         const meta = results[0];
         if (!meta) {

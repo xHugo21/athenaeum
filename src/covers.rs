@@ -127,25 +127,11 @@ pub async fn fetch_cover(book_id: i64, isbn: &str) -> Option<std::path::PathBuf>
     if isbn.is_empty() {
         return None;
     }
-    let mut data = api::get_bytes(&format!(
+    let data = api::get_bytes(&format!(
         "https://covers.openlibrary.org/b/isbn/{isbn}-L.jpg"
     ))
     .await
     .filter(|bytes| bytes.len() > 1000);
-    if data.is_none() {
-        for result in api::google_books_search(&format!("isbn:{isbn}"), "").await {
-            if let Some(cover) = result
-                .get("cover")
-                .and_then(|value| value.as_str())
-                .filter(|cover| !cover.is_empty())
-            {
-                data = api::get_bytes(cover).await.filter(|bytes| bytes.len() > 1000);
-                if data.is_some() {
-                    break;
-                }
-            }
-        }
-    }
     match data {
         Some(bytes) => Some(write_fetched_cover(book_id, &bytes)),
         None => {

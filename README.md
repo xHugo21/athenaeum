@@ -20,7 +20,7 @@
 
 - **Library** — cover grid or a shelf of spines coloured from each cover, with search, sorting (title, author, rating, time, pages, added) and filters by status, rating and label. On a phone the shelf scrolls sideways, one book at a time, and the one in the middle turns to face you.
 - **Command palette** — `⌘K` / `Ctrl+K` from any page to jump to a book, a section or an action: add a book, toggle the theme, download the database, sign out. Results are ranked by how often and how recently you pick them.
-- **Books** — title, author, ISBN, pages, reading time, progress, rating, review and cover. Add one by ISBN, title or author across Open Library and Google Books, filter the search by language and pick the edition; edit, rate or delete a book, or select several at once for bulk labeling and status changes.
+- **Books** — title, author, ISBN, pages, reading time, progress, rating, review and cover. Add one by ISBN, title or author through Open Library, filter the search by language and pick the edition; edit, rate or delete a book, or select several at once for bulk labeling and status changes.
 - **Pace & time left** — reading speed in pages per hour, estimated time left in the current book and a projected finish date based on your last two weeks.
 - **KOReader import** — sync books, sessions, highlights, notes, bookmarks and vocabulary over Wi-Fi with athenaeum.koplugin, or upload the device's SQLite file.
 - **Annotations** — highlights, notes and bookmarks per book, imported from KOReader or added by hand, editable and deletable, exportable as Markdown.
@@ -31,7 +31,7 @@
 - **AI Chat** — ask your library questions in plain language. **Opt-in only**: this feature activates only if the following variables are set: `ATHENAEUM_AI_URL`, `ATHENAEUM_AI_MODEL` and `ATHENAEUM_AI_API_KEY`. Additionally, add `ATHENAEUM_HARDCOVER_TOKEN` (hardcover.app) to give the model access to an API of book details and recommendations.
 - **To-read list** — wishlist kept separate from the library.
 - **Labels** — tag books and browse the library by tag.
-- **Covers** — fetched from Open Library by ISBN, with Google Books as a fallback, or uploaded manually.
+- **Covers** — fetched from Open Library by ISBN, or uploaded manually.
 - **Private by default** — password gate, single-owner instance, dark mode, responsive layouts.
 
 Pages read only counts books with a print page or ISBN page count. Print page counts are fetched from Open Library when a book is added or its ISBN is edited. For books already in the database, set **Print pages** from the book's edit form; a manual value overrides the ISBN one, and clearing it falls back to the ISBN value when there is one.
@@ -67,8 +67,6 @@ services:
       - ATHENAEUM_PASSWORD=changeme
       # Optional: when set, the plugin must send it as X-API-Key (Tools → Athenaeum → Set server URL and API key)
       - ATHENAEUM_PLUGIN_TOKEN=
-      # Optional: raises the Google Books search rate limit (https://console.cloud.google.com/apis/library/books.googleapis.com)
-      - GOOGLE_BOOKS_API_KEY=
       # Optional: When set, enables AI Chat
       - ATHENAEUM_AI_URL=
       - ATHENAEUM_AI_MODEL=

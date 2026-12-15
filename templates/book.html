@@ -153,7 +153,7 @@
   <div class="book-main">
     <div>
       <h1>{{ b['title'] }}</h1>
-      {% set isbn_href = 'https://www.google.com/search?tbm=bks&q=isbn:' ~ b['isbn'] %}
+      {% set isbn_href = 'https://openlibrary.org/isbn/' ~ b['isbn'] %}
       <div class="meta">
         <span>{{ b['author'] or 'Unknown author' }}</span>
         {% if b['isbn'] %}<span class="isbn-part"><span class="sep">·</span><span class="isbn-copy"><a href="{{ isbn_href }}" target="_blank" rel="noopener">{{ b['isbn'] }}</a><button type="button" class="isbn-copy-btn" data-copy-isbn="{{ b['isbn'] }}" title="Copy ISBN" aria-label="Copy ISBN {{ b['isbn'] }}"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-copy"/></svg></button></span></span>{% endif %}
