@@ -13,6 +13,7 @@ const ENDPOINT: &str = "https://api.hardcover.app/v1/graphql";
 const SEARCH: &str = "query ($q: String!) { search(query: $q, query_type: \"Book\", per_page: 5) { ids } }";
 const CANDIDATES: &str = "query ($ids: [Int!]!) { books(where: { id: { _in: $ids } }) { id users_read_count } }";
 const SEED: &str = "query ($id: Int!) { books_by_pk(id: $id) { cached_similar_book_ids } }";
+const EDITION: &str = "query ($isbn: String!) { editions(where: { _or: [{ isbn_13: { _eq: $isbn } }, { isbn_10: { _eq: $isbn } }] }, limit: 5) { pages release_date publisher { name } image { url } book { title contributions { author { name } } } } }";
 const DETAILS: &str = "query ($id: Int!) { books_by_pk(id: $id) { title rating ratings_count release_date pages contributions { author { name } } } }";
 const NEIGHBOURS: &str = "query ($ids: [Int!]!) { books(where: { id: { _in: $ids } }) { id title rating ratings_count release_date pages contributions { author { name } } } }";
 
@@ -48,6 +49,34 @@ pub async fn details(book: &str) -> Option<Value> {
     let found = query(DETAILS, json!({ "id": seed })).await?;
     let entry = found.get("books_by_pk")?;
     (!entry.is_null()).then(|| record(entry))
+}
+
+pub async fn by_isbn(isbn: &str) -> Option<Value> {
+    if !enabled() || isbn.is_empty() {
+        return None;
+    }
+    let found = query(EDITION, json!({ "isbn": isbn })).await?;
+    let editions = found["editions"].as_array()?;
+    let edition = editions
+        .iter()
+        .find(|edition| edition["pages"].as_i64().is_some())
+        .or_else(|| editions.first())?;
+    Some(metadata(edition, isbn))
+}
+
+pub fn metadata(edition: &Value, isbn: &str) -> Value {
+    let year = edition["release_date"]
+        .as_str()
+        .map(|date| date.chars().take(4).collect::<String>());
+    json!({
+        "isbn": isbn,
+        "title": edition["book"]["title"],
+        "author": authors(&edition["book"]),
+        "pages": edition["pages"],
+        "publisher": edition["publisher"]["name"],
+        "year": year,
+        "cover": edition["image"]["url"],
+    })
 }
 
 async fn seed_id(book: &str) -> Option<i64> {

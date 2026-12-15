@@ -269,7 +269,7 @@ use axum::response::{IntoResponse, Redirect, Response};
 use axum::Form;
 use rusqlite::params;
 
-use crate::api::{clean_isbn, fetch_metadata};
+use crate::api::{clean_isbn, isbn_metadata};
 use crate::covers::fetch_cover;
 
 
@@ -538,7 +538,7 @@ pub async fn add(Form(form): Form<AddForm>) -> Result<Response, DbError> {
     let meta = if isbn.is_empty() {
         Value::Null
     } else {
-        fetch_metadata(&isbn).await
+        isbn_metadata(&isbn).await
     };
     let meta_pages = meta.get("pages").and_then(|value| value.as_i64());
     let pages = form.pages.trim().parse::<i64>().unwrap_or(0);
@@ -637,7 +637,7 @@ pub async fn edit(PathParam(book_id): PathParam<i64>, Form(form): Form<EditForm>
     let isbn_changed = !isbn.is_empty() && Some(isbn.clone()) != previous_isbn;
     let isbn_pages_known = integer(&book, "isbn_pages");
     let meta = if !isbn.is_empty() && (isbn_changed || isbn_pages_known.is_none()) {
-        fetch_metadata(&isbn).await
+        isbn_metadata(&isbn).await
     } else {
         Value::Null
     };

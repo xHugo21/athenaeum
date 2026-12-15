@@ -84,7 +84,12 @@ pub async fn search(Query(params): Query<HashMap<String, String>>) -> Response {
         && stripped.to_lowercase() == isbn.to_lowercase();
 
     let results = if isbn_query {
-        openlibrary_isbn(&isbn).await
+        let meta = isbn_metadata(&isbn).await;
+        if meta["title"].is_null() {
+            Vec::new()
+        } else {
+            vec![meta]
+        }
     } else {
         openlibrary_search(&q, &lang).await
     };
@@ -200,20 +205,20 @@ pub fn parse_metadata(body: &[u8], bibkey: &str) -> Value {
     })
 }
 
-async fn openlibrary_isbn(isbn: &str) -> Vec<Value> {
-    let meta = fetch_metadata(isbn).await;
-    if meta.get("title").map(|title| title.is_null()).unwrap_or(true) {
-        return Vec::new();
+pub async fn isbn_metadata(isbn: &str) -> Value {
+    if let Some(meta) = crate::hardcover::by_isbn(isbn).await {
+        return meta;
     }
-    vec![json!({
+    let meta = fetch_metadata(isbn).await;
+    json!({
         "isbn": isbn,
-        "cover": format!("https://covers.openlibrary.org/b/isbn/{isbn}-M.jpg?default=false"),
         "title": meta["title"],
         "author": meta["author"],
         "pages": meta["pages"],
         "publisher": meta["publisher"],
         "year": meta["year"],
-    })]
+        "cover": format!("https://covers.openlibrary.org/b/isbn/{isbn}-M.jpg?default=false"),
+    })
 }
 
 #[derive(Deserialize)]

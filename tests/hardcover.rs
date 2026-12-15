@@ -2,7 +2,7 @@ use serde_json::json;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
-use athenaeum::hardcover::{details, neighbours, pick, similar, without_author};
+use athenaeum::hardcover::{by_isbn, details, metadata, neighbours, pick, similar, without_author};
 
 #[test]
 fn without_author_drops_the_last_word() {
@@ -48,6 +48,30 @@ fn neighbours_keep_the_catalogue_order_and_drop_thin_votes() {
     assert_eq!(out[1]["year"], "1871-01-01");
 }
 
+#[test]
+fn metadata_maps_an_edition_and_survives_missing_fields() {
+    let edition = json!({
+        "pages": 863,
+        "release_date": "1605-01-01",
+        "publisher": { "name": "Juan de la Cuesta" },
+        "image": { "url": "https://assets.hardcover.app/quijote.jpg" },
+        "book": { "title": "Don Quixote",
+                  "contributions": [{ "author": { "name": "Miguel de Cervantes" } },
+                                    { "author": { "name": "Otro" } }] }
+    });
+    let meta = metadata(&edition, "9788491813941");
+    assert_eq!(meta["title"], "Don Quixote");
+    assert_eq!(meta["author"], "Miguel de Cervantes, Otro");
+    assert_eq!(meta["year"], "1605");
+    assert_eq!(meta["pages"], 863);
+
+    let bare = metadata(&json!({ "book": { "title": "Sin nada" } }), "0000000000");
+    assert_eq!(bare["title"], "Sin nada");
+    assert!(bare["pages"].is_null());
+    assert!(bare["year"].is_null());
+    assert!(bare["cover"].is_null());
+}
+
 #[tokio::test]
 async fn similar_walks_search_seed_and_neighbours_over_the_stub() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -91,6 +115,15 @@ async fn similar_walks_search_seed_and_neighbours_over_the_stub() {
                     ] } })
                 } else if body.contains("cached_similar_book_ids") {
                     json!({ "data": { "books_by_pk": { "cached_similar_book_ids": [10, 11] } } })
+                } else if body.contains("editions(where") {
+                    json!({ "data": { "editions": [
+                        { "pages": null, "release_date": null, "publisher": null, "image": null,
+                          "book": { "title": "Edición sin datos" } },
+                        { "pages": 512, "release_date": "2019-03-01", "publisher": { "name": "Alianza" },
+                          "image": { "url": "https://assets.hardcover.app/1.jpg" },
+                          "book": { "title": "El paraíso perdido",
+                                    "contributions": [{ "author": { "name": "John Milton" } }] } }
+                    ] } })
                 } else if body.contains("books_by_pk") {
                     json!({ "data": { "books_by_pk": {
                         "title": "Don Quixote", "rating": 3.85, "ratings_count": 630,
@@ -131,15 +164,24 @@ async fn similar_walks_search_seed_and_neighbours_over_the_stub() {
     assert!(requests[0].starts_with("POST /api.hardcover.app/v1/graphql"), "goes through api::upstream: {}", requests[0].lines().next().unwrap_or(""));
     assert!(requests[3].contains("contributions"), "neighbours ask for authors");
 
+    let edition = by_isbn("9788491813941").await.expect("the stub answers an ISBN lookup");
+    assert_eq!(edition["title"], "El paraíso perdido");
+    assert_eq!(edition["pages"], 512, "the edition with pages wins over the empty one");
+    assert_eq!(edition["author"], "John Milton");
+    assert_eq!(edition["publisher"], "Alianza");
+    assert_eq!(edition["year"], "2019");
+    assert_eq!(edition["cover"], "https://assets.hardcover.app/1.jpg");
+    assert_eq!(edition["isbn"], "9788491813941");
+
     let book = details("don quixote cervantes").await.expect("the stub answers the details walk");
     assert_eq!(book["title"], "Don Quixote");
     assert_eq!(book["pages"], 863);
     assert_eq!(book["author"], "Miguel de Cervantes");
-    assert_eq!(seen.lock().unwrap().len(), 7, "search, candidates, details");
+    assert_eq!(seen.lock().unwrap().len(), 8, "four for similar, three for details, one for the ISBN");
 
     std::env::set_var("ATHENAEUM_HARDCOVER_TOKEN", "");
     assert!(similar("piranesi").await.is_none(), "no token, no request, no recommendations");
-    assert_eq!(seen.lock().unwrap().len(), 7, "and nothing left the process");
+    assert_eq!(seen.lock().unwrap().len(), 8, "and nothing left the process");
 }
 
 
