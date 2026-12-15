@@ -340,6 +340,12 @@ async fn streamed(messages: &[Value], tx: &Sender<Value>) -> Result<(String, Vec
                 output = tokens(&delta, "completion_tokens", "output_tokens");
             }
             let delta = delta.pointer("/choices/0/delta").cloned().unwrap_or(Value::Null);
+            let reasoning = delta.get("reasoning_content").or_else(|| delta.get("reasoning")).and_then(Value::as_str);
+            if let Some(text) = reasoning {
+                if !text.is_empty() {
+                    tx.send(json!({"type": "reasoning", "text": text})).await.ok();
+                }
+            }
             if let Some(text) = delta.get("content").and_then(Value::as_str) {
                 if !text.is_empty() {
                     content.push_str(text);

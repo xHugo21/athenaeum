@@ -221,13 +221,21 @@
       open.paint();
       open = null;
     };
-    const append = text => {
-      if (!open) {
+    const append = (kind, text) => {
+      if (!open || open.kind !== kind) {
         close();
-        const segment = { text: '', paint: null };
-        const node = el('div', 'msg-text msg-rich');
-        segment.paint = () => fill(node, segment.text);
-        reply.append(node);
+        const segment = { kind, text: '', paint: null };
+        if (kind === 'reasoning') {
+          const node = el('details', 'msg-think');
+          const body = el('div', 'msg-think-body');
+          node.append(el('summary', null, 'Thinking'), body);
+          segment.paint = () => { body.textContent = segment.text; };
+          reply.append(node);
+        } else {
+          const node = el('div', 'msg-text msg-rich');
+          segment.paint = () => fill(node, segment.text);
+          reply.append(node);
+        }
         open = segment;
       }
       open.text += text;
@@ -282,9 +290,10 @@
     };
     const handle = event => {
       reveal();
-      if (event.type === 'answer') {
+      if (event.type === 'reasoning') stream.append('reasoning', event.text);
+      else if (event.type === 'answer') {
         answer += event.text;
-        stream.append(event.text);
+        stream.append('answer', event.text);
       } else if (event.type === 'query' || event.type === 'catalogue') {
         stream.close();
         reply.append(event.type === 'query' ? queryBlock(event) : catalogueBlock(event));

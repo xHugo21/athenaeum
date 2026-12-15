@@ -23,6 +23,7 @@ const PAGES: &str = "how many pages is don quixote";
 const PAGES_ANSWER: &str = "The catalogue lists Don Quixote at 863 pages.";
 const RECOMMENDED: &str = "Try The Fifth Season, by N. K. Jemisin.";
 const NEIGHBOUR: &str = "The Fifth Season";
+const PENSANDO: &str = "shelf first, then the queue";
 const NOTE: &str = "Checking your shelf, then your queue.";
 
 fn tool_call(sql: &str) -> Value {
@@ -124,6 +125,7 @@ fn reply(body: &str) -> Option<Value> {
     if question == MULTI {
         let mut call = tool_call(BOOKS_SQL);
         call["content"] = json!(NOTE);
+        call["reasoning"] = json!(PENSANDO);
         return Some(call);
     }
     if question == RECOMMEND {
@@ -151,6 +153,9 @@ fn halves(text: &str) -> (&str, &str) {
 
 fn stream_of(message: &Value, usage: Value) -> String {
     let mut chunks: Vec<Value> = Vec::new();
+    if let Some(reasoning) = message["reasoning"].as_str() {
+        chunks.push(json!({ "choices": [{ "delta": { "reasoning_content": reasoning } }] }));
+    }
     if let Some(content) = message["content"].as_str() {
         let (head, tail) = halves(content);
         for piece in [head, tail] {
@@ -373,9 +378,10 @@ async fn chat_queries_through_a_tool_and_keeps_the_thread() {
     assert!(of_type(&multi, "error").is_empty(), "{multi:?}");
     assert_eq!(
         shape(&multi),
-        ["answer", "query", "query", "answer", "usage", "done"],
-        "the words it wrote, then each query in the order it ran, then the rest of the answer"
+        ["reasoning", "answer", "query", "query", "answer", "usage", "done"],
+        "reasoning first, then the words it wrote, then each query in the order it ran, then the rest of the answer"
     );
+    assert_eq!(multi[0]["text"], PENSANDO);
     let ran = of_type(&multi, "query");
     assert_eq!(ran.len(), 2, "every query it ran, not just the last");
     assert_eq!(ran[0]["sql"], BOOKS_SQL);
