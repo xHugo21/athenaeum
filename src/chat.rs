@@ -8,6 +8,7 @@ use crate::app::AppState;
 use crate::auth::{request_ctx, session_active};
 use crate::config;
 use crate::db::{self, SCHEMA};
+use crate::hardcover;
 use crate::templates;
 
 const MAX_ROWS: usize = 100;
@@ -61,6 +62,7 @@ pub async fn ask(Json(request): Json<AskRequest>) -> Json<Value> {
 
     let mut answer = None;
     let mut queries: Vec<(String, Vec<String>, Vec<Vec<Value>>)> = Vec::new();
+    let mut recommended: Option<(String, String, Vec<Value>)> = None;
     let mut input = 0;
     let mut output = 0;
     for _ in 0..MAX_STEPS {
@@ -78,7 +80,7 @@ pub async fn ask(Json(request): Json<AskRequest>) -> Json<Value> {
         }
         messages.push(json!({"role": "assistant", "content": message["content"], "tool_calls": calls}));
         for call in &calls {
-            let (payload, query) = run_tool(call);
+            let (payload, query) = run_tool(call, &mut recommended).await;
             if let Some(query) = query {
                 if queries.last().map(|last| last.0.as_str()) != Some(query.0.as_str()) {
                     queries.push(query);
@@ -97,21 +99,26 @@ pub async fn ask(Json(request): Json<AskRequest>) -> Json<Value> {
             json!({ "sql": sql, "columns": columns, "rows": rows, "links": book_links(sql, columns) })
         })
         .collect();
+    let catalogue = match recommended {
+        Some((action, book, books)) => json!({ "action": action, "book": book, "books": books }),
+        None => Value::Null,
+    };
     Json(json!({
         "answer": answer,
         "queries": queries,
+        "catalogue": catalogue,
         "usage": { "input": input, "output": output },
     }))
 }
 
 fn system_prompt() -> String {
     format!(
-        "You answer questions about the user's reading data. You start with no data of your own: call the query tool whenever a question is about the user's library, reading or pages. Reply in the language of the question, in one or two short sentences, using only what the tool returned. Do not mention SQL. Timestamps are unix seconds, days are YYYY-MM-DD strings. When the user asks for recommendations, query `books` and `tbr` first and suggest nothing that is already in either list. Schema:\n{SCHEMA}"
+        "You answer questions about the user's reading data. You start with no data of your own: call the query tool whenever a question is about the user's library, reading or pages. Reply in the language of the question, in one or two short sentences, using only what the tool returned. Do not mention SQL. Timestamps are unix seconds, days are YYYY-MM-DD strings. When the user asks for recommendations, query `books` and `tbr` first and suggest nothing that is already in either list. When a hardcover tool is offered, use it for any book outside the user's library instead of guessing: action 'details' for edition data such as pages, action 'similar' for what to read next. Say when a number comes from the catalogue rather than from a copy the user owns, and never present your own picks as if they came from the catalogue; if it came back empty, say so and only then fall back to what you know. Rank its neighbours against the user's ratings and labels and drop the ones that do not fit, since it sorts by shelf, not by taste. Schema:\n{SCHEMA}"
     )
 }
 
 fn tools() -> Value {
-    json!([{
+    let mut list = vec![json!({
         "type": "function",
         "function": {
             "name": "query",
@@ -124,14 +131,38 @@ fn tools() -> Value {
                 "required": ["sql"]
             }
         }
-    }])
+    })];
+    if hardcover::enabled() {
+        list.push(json!({
+            "type": "function",
+            "function": {
+                "name": "hardcover",
+                "description": "Look a book up in Hardcover's reader catalogue. action 'similar' returns the books its readers shelve next to it, which sorts by shelf rather than by taste; action 'details' returns its edition data: pages, year, rating and votes. Use it for any book outside the user's library instead of guessing, say when a number comes from the catalogue rather than from a copy the user owns, and if it comes back empty say so instead of inventing. Skip anything already in their library. One call per answer, at most.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "action": { "type": "string", "enum": ["similar", "details"] },
+                        "book": { "type": "string", "description": "Title of the book, with the author after it if it helps: 'Don Quixote Cervantes'." }
+                    },
+                    "required": ["action", "book"]
+                }
+            }
+        }));
+    }
+    json!(list)
 }
 
-fn run_tool(call: &Value) -> (String, Option<(String, Vec<String>, Vec<Vec<Value>>)>) {
+async fn run_tool(
+    call: &Value,
+    recommended: &mut Option<(String, String, Vec<Value>)>,
+) -> (String, Option<(String, Vec<String>, Vec<Vec<Value>>)>) {
     let arguments = match &call["function"]["arguments"] {
         Value::String(text) => serde_json::from_str(text).unwrap_or(Value::Null),
         arguments => arguments.clone(),
     };
+    if call["function"]["name"].as_str() == Some("hardcover") {
+        return (lookup(&arguments, recommended).await, None);
+    }
     let sql = arguments["sql"].as_str().unwrap_or_default().trim().to_string();
     if !is_safe_select(&sql) {
         return (json!({"error": "Not runnable here. Pass one SELECT (or WITH ... SELECT) statement, without a semicolon."}).to_string(), None);
@@ -140,6 +171,40 @@ fn run_tool(call: &Value) -> (String, Option<(String, Vec<String>, Vec<Vec<Value
         Ok((columns, rows)) => (tool_payload(&columns, &rows).to_string(), Some((sql, columns, rows))),
         Err(error) => (json!({ "error": error.to_string() }).to_string(), None),
     }
+}
+
+async fn lookup(arguments: &Value, found: &mut Option<(String, String, Vec<Value>)>) -> String {
+    if found.is_some() {
+        return json!({ "error": "One catalogue lookup per answer. Work with what you already have." }).to_string();
+    }
+    let book = arguments["book"].as_str().unwrap_or_default().trim().to_string();
+    if book.is_empty() {
+        return json!({ "error": "Pass the title of the book to look up." }).to_string();
+    }
+    let action = arguments["action"].as_str().unwrap_or("similar").to_string();
+    if action == "details" {
+        return match hardcover::details(&book).await {
+            Some(detail) => {
+                let rows = vec![detail.clone()];
+                let payload = json!({ "book": detail }).to_string();
+                *found = Some((action, book, rows));
+                payload
+            }
+            None => nothing_in_the_catalogue(),
+        };
+    }
+    match hardcover::similar(&book).await {
+        Some(books) => {
+            let payload = json!({ "books": books }).to_string();
+            *found = Some((action, book, books));
+            payload
+        }
+        None => nothing_in_the_catalogue(),
+    }
+}
+
+fn nothing_in_the_catalogue() -> String {
+    json!({ "error": "The catalogue has nothing for that title. Answer from your own knowledge and say the catalogue came back empty." }).to_string()
 }
 
 fn tool_payload(columns: &[String], rows: &[Vec<Value>]) -> Value {

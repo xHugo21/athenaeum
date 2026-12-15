@@ -18,6 +18,11 @@ const GREETING: &str = "Hello. Ask me about your library.";
 const GOOD_SQL: &str = "SELECT title, rating FROM books ORDER BY rating DESC";
 const BOOKS_SQL: &str = "SELECT id, title, rating FROM books";
 const TBR_SQL: &str = "SELECT id, title FROM tbr";
+const RECOMMEND: &str = "something like piranesi";
+const PAGES: &str = "how many pages is don quixote";
+const PAGES_ANSWER: &str = "The catalogue lists Don Quixote at 863 pages.";
+const RECOMMENDED: &str = "Try The Fifth Season, by N. K. Jemisin.";
+const NEIGHBOUR: &str = "The Fifth Season";
 
 fn tool_call(sql: &str) -> Value {
     json!({
@@ -29,6 +34,47 @@ fn tool_call(sql: &str) -> Value {
             "function": { "name": "query", "arguments": json!({ "sql": sql }).to_string() }
         }]
     })
+}
+
+fn catalogue_call(action: &str, book: &str) -> Value {
+    json!({
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [{
+            "id": "call_cat",
+            "type": "function",
+            "function": { "name": "hardcover", "arguments": json!({ "action": action, "book": book }).to_string() }
+        }]
+    })
+}
+
+fn offers(parsed: &Value, name: &str) -> bool {
+    parsed["tools"]
+        .as_array()
+        .is_some_and(|tools| tools.iter().any(|tool| tool["function"]["name"].as_str() == Some(name)))
+}
+
+fn book_api(body: &str) -> Value {
+    if body.contains("search(query: $q") {
+        json!({ "data": { "search": { "ids": [175280] } } })
+    } else if body.contains("users_read_count") {
+        json!({ "data": { "books": [{ "id": 175280, "users_read_count": 4777 }] } })
+    } else if body.contains("cached_similar_book_ids") {
+        json!({ "data": { "books_by_pk": { "cached_similar_book_ids": [11, 10] } } })
+    } else if body.contains("books_by_pk") {
+        json!({ "data": { "books_by_pk": {
+            "title": "Don Quixote", "rating": 3.85, "ratings_count": 630, "release_date": "1605-01-01",
+            "pages": 863, "contributions": [{ "author": { "name": "Miguel de Cervantes" } }]
+        } } })
+    } else {
+        json!({ "data": { "books": [
+            { "id": 10, "title": NEIGHBOUR, "rating": 4.32, "ratings_count": 2389, "release_date": "2015-01-01",
+              "pages": 468, "contributions": [{ "author": { "name": "N. K. Jemisin" } }] },
+            { "id": 11, "title": "Middlemarch", "rating": 4.22, "ratings_count": 265, "release_date": "1871-01-01",
+              "pages": 880, "contributions": [{ "author": { "name": "George Eliot" } }] },
+            { "id": 12, "title": "Stub", "rating": 5.0, "ratings_count": 2 }
+        ] } })
+    }
 }
 
 fn reply(body: &str) -> Option<Value> {
@@ -60,6 +106,12 @@ fn reply(body: &str) -> Option<Value> {
         if question == MULTI && payload.contains("rating") {
             return Some(tool_call(TBR_SQL));
         }
+        if question == RECOMMEND && payload.contains(NEIGHBOUR) {
+            return Some(json!({ "role": "assistant", "content": RECOMMENDED }));
+        }
+        if question == PAGES && payload.contains("863") {
+            return Some(json!({ "role": "assistant", "content": PAGES_ANSWER }));
+        }
         return Some(json!({ "role": "assistant", "content": ANSWER }));
     }
     if question == BROKEN {
@@ -70,6 +122,18 @@ fn reply(body: &str) -> Option<Value> {
     }
     if question == MULTI {
         return Some(tool_call(BOOKS_SQL));
+    }
+    if question == RECOMMEND {
+        if !offers(&parsed, "hardcover") {
+            return None;
+        }
+        return Some(catalogue_call("similar", "piranesi susanna clarke"));
+    }
+    if question == PAGES {
+        if !offers(&parsed, "hardcover") {
+            return None;
+        }
+        return Some(catalogue_call("details", "don quixote cervantes"));
     }
     Some(tool_call(GOOD_SQL))
 }
@@ -104,6 +168,16 @@ async fn spawn_ai() -> String {
                     }
                 };
                 let text = String::from_utf8_lossy(&buf).to_string();
+                if text.to_ascii_lowercase().contains("/api.hardcover.app/v1/graphql") {
+                    let answer = book_api(&text[body_start..]).to_string();
+                    let response = format!(
+                        "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{}",
+                        answer.len(),
+                        answer
+                    );
+                    socket.write_all(response.as_bytes()).await.ok();
+                    return;
+                }
                 let headers_ok = text[..body_start].to_ascii_lowercase().contains("authorization: bearer key123");
                 let body = text[body_start..].to_string();
                 let message = if headers_ok { reply(&body) } else { None };
@@ -159,6 +233,7 @@ async fn chat_queries_through_a_tool_and_keeps_the_thread() {
     std::env::set_var("ATHENAEUM_AI_MODEL", "test-model");
     std::env::set_var("ATHENAEUM_AI_API_KEY", "key123");
     std::env::set_var("ATHENAEUM_STUB_HTTP", &base);
+    std::env::set_var("ATHENAEUM_HARDCOVER_TOKEN", "hc_pat_test");
     lifespan::run(&path).unwrap();
     {
         let con = db::open_at(&path).unwrap();
@@ -191,6 +266,7 @@ async fn chat_queries_through_a_tool_and_keeps_the_thread() {
         first["queries"],
         json!([{ "sql": GOOD_SQL, "columns": ["title", "rating"], "rows": [["Piranesi", 4.5]], "links": [] }])
     );
+    assert!(first["catalogue"].is_null(), "no lookup when the answer came from SQL");
     assert_eq!(first["usage"]["input"], 300, "two calls: the tool round and the answer");
     assert_eq!(first["usage"]["output"], 30);
 
@@ -206,6 +282,24 @@ async fn chat_queries_through_a_tool_and_keeps_the_thread() {
     assert_eq!(multi["queries"][0]["links"], json!(["id"]), "books rows link to the book page");
     assert_eq!(multi["queries"][1]["sql"], TBR_SQL);
     assert_eq!(multi["queries"][1]["links"], json!([]), "a tbr id is not a book id");
+
+    let recommend = ask(&router, json!({ "q": RECOMMEND })).await;
+    assert!(recommend["error"].is_null(), "{recommend}");
+    assert_eq!(recommend["answer"], RECOMMENDED);
+    assert_eq!(recommend["queries"], json!([]), "a recommendation is not SQL");
+    assert_eq!(recommend["catalogue"]["action"], "similar");
+    assert_eq!(recommend["catalogue"]["book"], "piranesi susanna clarke");
+    assert_eq!(recommend["catalogue"]["books"][0]["title"], "Middlemarch", "the catalogue order wins: 11 came first");
+    assert_eq!(recommend["catalogue"]["books"][1]["title"], NEIGHBOUR);
+    assert_eq!(recommend["catalogue"]["books"][1]["author"], "N. K. Jemisin");
+    assert_eq!(recommend["catalogue"]["books"].as_array().unwrap().len(), 2, "the 2-vote stub is dropped");
+
+    let pages = ask(&router, json!({ "q": PAGES })).await;
+    assert!(pages["error"].is_null(), "{pages}");
+    assert_eq!(pages["answer"], PAGES_ANSWER);
+    assert_eq!(pages["catalogue"]["action"], "details");
+    assert_eq!(pages["catalogue"]["books"][0]["pages"], 863);
+    assert_eq!(pages["catalogue"]["books"][0]["author"], "Miguel de Cervantes");
 
     let chatty = ask(&router, json!({ "q": CHATTY })).await;
     assert!(chatty["error"].is_null(), "{chatty}");

@@ -65,6 +65,21 @@
 
   const agent = data => {
     const wrap = el('div', 'msg agent');
+    if (data.catalogue) {
+      const books = data.catalogue.books || [];
+      const rows = books.map(book => [
+        book.title,
+        book.author,
+        book.rating ? book.rating.toFixed(2) : null,
+        book.votes,
+        book.year ? String(book.year).slice(0, 4).replace(/^0+/, '') || null : null,
+        book.pages,
+      ]);
+      const block = el('details', 'msg-sql');
+      block.append(el('summary', null, `Hardcover: ${data.catalogue.action}`));
+      block.append(table(['title', 'author', 'rating', 'votes', 'year', 'pages'], rows, []));
+      wrap.append(block);
+    }
     (data.queries || []).forEach(entry => {
       const rows = entry.rows || [];
       const query = el('details', 'msg-sql');
