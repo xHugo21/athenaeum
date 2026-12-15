@@ -28,12 +28,11 @@
 - **Share story** — turn a book's cover, rating and a highlight you pick into a shareable image. Rendered in the browser, nothing leaves the server.
 - **Statistics** — totals, current and best streak, best and longest day, 12-month reading, average time per weekday, time-of-day profile and top books, all time or any single year.
 - **Calendar** — per-day reading time and pages, broken down by book.
-- **AI Chat** — ask your library questions in plain language ("which author have I read the most?", "what's my longest reading streak?", "and how many pages?" as a follow-up) and get the answer with the queries it ran, read-only and capped at 100 rows. **Opt-in only**: the page and its nav entry only appear once `ATHENAEUM_AI_URL`, `ATHENAEUM_AI_MODEL` and `ATHENAEUM_AI_API_KEY` point at an OpenAI-compatible chat completions endpoint.
+- **AI Chat** — ask your library questions in plain language. **Opt-in only**: this feature activates only if the following variables are set: `ATHENAEUM_AI_URL`, `ATHENAEUM_AI_MODEL` and `ATHENAEUM_AI_API_KEY`. Additionally, add `ATHENAEUM_HARDCOVER_TOKEN` (hardcover.app) to give the model access to an API of book details and recommendations.
 - **To-read list** — wishlist kept separate from the library.
 - **Labels** — tag books and browse the library by tag.
 - **Covers** — fetched from Open Library by ISBN, with Google Books as a fallback, or uploaded manually.
-- **Own your data** — whole SQLite database downloadable at any time; single file, no external service.
-- **Private by default** — password gate, single-owner instance, dark mode, phone and desktop layouts.
+- **Private by default** — password gate, single-owner instance, dark mode, responsive layouts.
 
 Pages read only counts books with a print page or ISBN page count. Print page counts are fetched from Open Library when a book is added or its ISBN is edited. For books already in the database, set **Print pages** from the book's edit form; a manual value overrides the ISBN one, and clearing it falls back to the ISBN value when there is one.
 
@@ -74,6 +73,8 @@ services:
       - ATHENAEUM_AI_URL=
       - ATHENAEUM_AI_MODEL=
       - ATHENAEUM_AI_API_KEY=
+      # Optional: Gives the AI Chat access to an external API for consulting book details and recommendations
+      - ATHENAEUM_HARDCOVER_TOKEN=
 ```
 
 ## KOReader plugin
