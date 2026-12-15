@@ -210,9 +210,7 @@ pub fn parse_metadata(body: &[u8], bibkey: &str) -> Value {
 
 pub async fn isbn_metadata(isbn: &str, source: &str) -> Value {
     if source == "hc" {
-        if let Some(meta) = crate::hardcover::by_isbn(isbn).await {
-            return meta;
-        }
+        return crate::hardcover::by_isbn(isbn).await.unwrap_or_else(|| json!({}));
     }
     let meta = fetch_metadata(isbn).await;
     json!({

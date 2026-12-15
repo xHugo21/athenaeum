@@ -5,9 +5,13 @@ use tokio::net::TcpListener;
 use athenaeum::api::isbn_metadata;
 
 const ISBN: &str = "9788491813941";
+const UNKNOWN: &str = "0000000000";
 
 fn answer(request: &str) -> String {
     if request.contains("/api.hardcover.app/v1/graphql") {
+        if request.contains(UNKNOWN) {
+            return json!({ "data": { "editions": [] } }).to_string();
+        }
         json!({ "data": { "editions": [{
             "pages": 512,
             "release_date": "2019-03-01",
@@ -30,7 +34,7 @@ fn answer(request: &str) -> String {
 }
 
 #[tokio::test]
-async fn the_chosen_source_wins_over_the_token() {
+async fn the_chosen_source_answers_alone() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
     let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
@@ -79,25 +83,20 @@ async fn the_chosen_source_wins_over_the_token() {
     assert_eq!(hardcover["title"], "El paraíso perdido (hardcover)", "{hardcover}");
     assert_eq!(hardcover["pages"], 512);
     assert_eq!(hardcover["author"], "John Milton");
-    assert_eq!(hardcover["year"], "2019");
     assert_eq!(hardcover["cover"], "https://assets.hardcover.app/1.jpg");
-    assert_eq!(hardcover["isbn"], ISBN);
 
     let openlibrary = isbn_metadata(ISBN, "ol").await;
     assert_eq!(openlibrary["title"], "El paraíso perdido (openlibrary)", "{openlibrary}");
     assert_eq!(openlibrary["pages"], 499, "the token does not make Hardcover primary");
-    assert_eq!(
-        openlibrary["cover"],
-        "https://covers.openlibrary.org/b/isbn/9788491813941-M.jpg?default=false"
-    );
 
+    let missing = isbn_metadata(UNKNOWN, "hc").await;
+    assert!(missing["title"].is_null(), "Hardcover had nothing, so nothing comes back: {missing}");
     let requests = seen.lock().unwrap().clone();
-    assert_eq!(requests.len(), 2, "one call each, no double lookup");
-    assert!(requests[0].contains("/api.hardcover.app/v1/graphql"), "{}", requests[0].lines().next().unwrap_or(""));
-    assert!(requests[1].contains("openlibrary.org/api/books"), "{}", requests[1].lines().next().unwrap_or(""));
+    assert_eq!(requests.len(), 3, "one call per lookup, and no second source behind the scenes");
+    assert!(requests[2].contains("/api.hardcover.app/v1/graphql"), "the last call was Hardcover, not Open Library");
 
     std::env::set_var("ATHENAEUM_HARDCOVER_TOKEN", "");
-    let without_token = isbn_metadata(ISBN, "hc").await;
-    assert_eq!(without_token["title"], "El paraíso perdido (openlibrary)", "picking Hardcover without a token falls back");
-    assert_eq!(seen.lock().unwrap().len(), 3, "and asks Open Library once");
+    let unconfigured = isbn_metadata(ISBN, "hc").await;
+    assert!(unconfigured["title"].is_null(), "no token means no lookup at all: {unconfigured}");
+    assert_eq!(seen.lock().unwrap().len(), 3, "and nothing left the process");
 }

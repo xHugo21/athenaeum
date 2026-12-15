@@ -32,6 +32,7 @@
   }
 
   const sourceOf = () => document.querySelector('[data-isbn-source]')?.value || 'ol';
+  const sourceLabel = () => (sourceOf() === 'hc' ? 'Hardcover' : 'Open Library');
 
   window.initIsbnSearch = function (root, onUse) {
     const form = root.querySelector('[data-isbn-form]');
@@ -71,7 +72,7 @@
         page = 0;
         if (!items.length) {
           pager.hidden = true;
-          results.innerHTML = '<p class="muted" style="font-size:13px;margin:12px 0 0">No results. Try fewer words or another language.</p>';
+          results.innerHTML = `<p class="muted" style="font-size:13px;margin:12px 0 0">No results in ${sourceLabel()}. Try fewer words, another language, or the other source.</p>`;
           return;
         }
         render();
@@ -110,7 +111,7 @@
         const meta = results[0];
         if (!meta) {
           seen = '';
-          say('No metadata found for this ISBN.');
+          say(`No metadata found for this ISBN in ${sourceLabel()}.`);
           return;
         }
         opts.onMeta(meta);
