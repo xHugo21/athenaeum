@@ -9,6 +9,7 @@ use crate::reading;
 
 pub fn run(path: &Path) -> rusqlite::Result<Connection> {
     let con = db::startup(path)?;
+    covers::shrink_all();
 
     let ids: Vec<i64> = {
         let mut stmt = con.prepare("SELECT id FROM books WHERE spine_bg IS NULL")?;

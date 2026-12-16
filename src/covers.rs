@@ -1,5 +1,6 @@
 use std::collections::HashMap;
-use std::path::Path;
+use std::io::Cursor;
+use std::path::{Path, PathBuf};
 
 use axum::extract::{Multipart, Path as PathParam, Query};
 use axum::http::header::{HeaderValue, CACHE_CONTROL, CONTENT_TYPE};
@@ -9,6 +10,75 @@ use axum::response::{IntoResponse, Redirect, Response};
 use crate::api;
 use crate::config;
 use crate::db;
+
+const WIDTH: u32 = 1200;
+const HEIGHT: u32 = 1800;
+const QUALITY: u8 = 82;
+const LIGHT: usize = 400_000;
+
+fn fits(data: &[u8]) -> bool {
+    image::ImageReader::new(Cursor::new(data))
+        .with_guessed_format()
+        .ok()
+        .and_then(|reader| reader.into_dimensions().ok())
+        .is_some_and(|(width, height)| width <= WIDTH && height <= HEIGHT)
+}
+
+fn shrink(data: &[u8]) -> Option<Vec<u8>> {
+    let reader = image::ImageReader::new(Cursor::new(data))
+        .with_guessed_format()
+        .ok()?;
+    let mut decoder = reader.into_decoder().ok()?;
+    let orientation = image::ImageDecoder::orientation(&mut decoder)
+        .unwrap_or(image::metadata::Orientation::NoTransforms);
+    let mut image = image::DynamicImage::from_decoder(decoder).ok()?;
+    image.apply_orientation(orientation);
+    let image = if image.width() > WIDTH || image.height() > HEIGHT {
+        image.thumbnail(WIDTH, HEIGHT)
+    } else {
+        image
+    };
+    let mut out = Cursor::new(Vec::new());
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, QUALITY)
+        .encode_image(&image)
+        .ok()?;
+    Some(out.into_inner())
+}
+
+fn normalized(data: &[u8]) -> Option<Vec<u8>> {
+    if data.starts_with(b"\xff\xd8\xff") && data.len() <= LIGHT && fits(data) {
+        return None;
+    }
+    shrink(data)
+}
+
+fn store(book_id: i64, data: &[u8]) -> PathBuf {
+    let path = config::cover_path(book_id);
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).ok();
+    }
+    let bytes = normalized(data).unwrap_or_else(|| data.to_vec());
+    std::fs::write(&path, bytes).ok();
+    path
+}
+
+pub fn shrink_all() {
+    let Ok(entries) = std::fs::read_dir(config::covers_dir()) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if !path.is_file() {
+            continue;
+        }
+        let Ok(data) = std::fs::read(&path) else { continue };
+        if let Some(smaller) = normalized(&data) {
+            if smaller.len() < data.len() {
+                std::fs::write(&path, smaller).ok();
+            }
+        }
+    }
+}
 
 // ponytail: approximates an adaptive palette, so a spine shade can land a few units off what
 // the old Pillow code picked. Ceiling: exactness needs median cut plus Floyd-Steinberg mapping.
@@ -145,11 +215,7 @@ pub async fn fetch_cover(book_id: i64, isbn: &str) -> Option<std::path::PathBuf>
 }
 
 fn write_fetched_cover(book_id: i64, data: &[u8]) -> std::path::PathBuf {
-    let path = config::cover_path(book_id);
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).ok();
-    }
-    std::fs::write(&path, data).ok();
+    let path = store(book_id, data);
     let (background, foreground) = spine_colors(&path);
     if let Ok(con) = db::open() {
         con.execute(
@@ -179,11 +245,7 @@ pub async fn upload(PathParam(book_id): PathParam<i64>, mut multipart: Multipart
         if data.len() > 5_000_000 || !IMAGE_MAGIC.iter().any(|magic| data.starts_with(magic)) {
             return redirect("?error=Invalid+image");
         }
-        let path = config::cover_path(book_id);
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent).ok();
-        }
-        std::fs::write(&path, &data).ok();
+        let path = store(book_id, &data);
         let (background, foreground) = spine_colors(&path);
         if let Ok(con) = db::open() {
             con.execute(

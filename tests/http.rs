@@ -521,6 +521,27 @@ async fn covers_are_served_and_uploaded() {
     assert_eq!(header_value(&headers, header::LOCATION), "/books/1");
     assert_eq!(count("SELECT cover_custom FROM books WHERE id=1"), 1);
 
+    let big = {
+        let photo = image::RgbImage::from_fn(2400, 3200, |x, y| {
+            image::Rgb([(x * 255 / 2400) as u8, (y * 255 / 3200) as u8, 128])
+        });
+        let mut out = std::io::Cursor::new(Vec::new());
+        image::DynamicImage::ImageRgb8(photo)
+            .write_to(&mut out, image::ImageFormat::Png)
+            .unwrap();
+        out.into_inner()
+    };
+    let (status, _, _) = send(
+        &router,
+        post_multipart("/books/1/cover", "cover", "cover.png", "image/png", &big),
+    )
+    .await;
+    assert_eq!(status, StatusCode::SEE_OTHER);
+    let stored = std::fs::read(covers.join("1.jpg")).unwrap();
+    assert_eq!(&stored[..3], b"\xff\xd8\xff", "a big upload is stored as a JPEG");
+    let (width, height) = image::image_dimensions(covers.join("1.jpg")).unwrap();
+    assert!(width <= 1200 && height <= 1800, "{width}x{height}");
+
     let (_, headers, _) = send(
         &router,
         post_multipart("/books/1/cover", "cover", "cover.txt", "text/plain", b"nope"),
