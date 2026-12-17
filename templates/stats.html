@@ -4,35 +4,79 @@
 <style>
   .chart-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px; }
   .chart h2 { font-size: 14px; }
+  .h2-note { margin-left: 8px; font-size: 12px; font-weight: 400; color: var(--muted); }
   .page-head .sub { font-size: 12px; color: var(--muted); }
   .bars { display: flex; align-items: flex-end; gap: 5px; margin-top: 18px; border-bottom: 1px solid var(--line); padding-bottom: 1px; }
   .col { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; position: relative; }
-  .plot { height: 132px; display: flex; align-items: flex-end; }
-  .bar { width: 100%; border-radius: 2px 2px 0 0; background: var(--accent); opacity: .9; }
-  .col:hover .bar { opacity: 1; }
+  .plot { height: 148px; display: flex; align-items: flex-end; }
+  .bar {
+    position: relative; z-index: 1;
+    width: 100%; border-radius: 3px 3px 0 0;
+    background: linear-gradient(to top, color-mix(in srgb, var(--accent) 55%, var(--surface-2)), var(--accent) 60%, var(--accent-strong));
+    box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 30%, transparent);
+    transform-origin: bottom;
+    animation: bar-grow .65s cubic-bezier(.2, .8, .3, 1) backwards;
+    animation-delay: calc(var(--i, 0) * 45ms + 120ms);
+    transition: filter .15s ease, box-shadow .15s ease;
+  }
+  .col:hover .bar {
+    filter: brightness(1.1) saturate(1.15);
+    box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 30%, transparent), 0 0 16px color-mix(in srgb, var(--accent) 40%, transparent);
+  }
   .col > span { font-size: 11px; color: var(--muted); text-align: center; white-space: nowrap; overflow: hidden; }
-  .col > b { font-size: 11px; font-weight: 400; color: var(--muted); text-align: center; height: 15px; white-space: nowrap; }
-  .col.zero .bar { background: var(--surface-3); }
+  .col > b {
+    font-size: 11px; font-weight: 400; color: var(--muted); text-align: center; height: 15px; white-space: nowrap;
+    animation: fade-in .45s ease backwards;
+    animation-delay: calc(var(--i, 0) * 45ms + 450ms);
+  }
+  .col.zero .bar { background: var(--surface-3); box-shadow: none; }
+  .has-avg .plot { position: relative; }
+  .has-avg .plot::after {
+    content: ""; position: absolute; left: -2.5px; right: -2.5px; bottom: var(--avg, 0%); z-index: 0;
+    border-top: 1px dashed var(--muted); opacity: 0; pointer-events: none;
+    animation: fade-in .6s ease 1s forwards;
+  }
+  .summary > div { animation: rise .5s cubic-bezier(.2, .8, .3, 1) backwards; animation-delay: calc(var(--i, 0) * 70ms + 40ms); }
   .streaks { display: flex; align-items: flex-end; gap: 56px; }
-  .streak .n { font-size: 40px; font-weight: 500; letter-spacing: -.03em; line-height: 1; }
+  .streak { animation: rise .55s cubic-bezier(.2, .8, .3, 1) backwards; animation-delay: calc(var(--i, 0) * 90ms + 80ms); }
+  .streak .n { display: flex; align-items: center; gap: 12px; font-size: 44px; font-weight: 500; letter-spacing: -.03em; line-height: 1; }
   .streak.current .n { color: var(--accent-strong); }
   .streak.best .n { color: var(--text); }
   .streak .c { margin-top: 7px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .flame {
+    width: 36px; height: 36px; flex: none;
+    fill: color-mix(in srgb, var(--accent) 18%, transparent);
+    stroke: var(--accent); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round;
+    transform-origin: 50% 85%;
+    animation: flicker 2.4s ease-in-out infinite;
+  }
   .heat-scroll { max-width: 100%; overflow-x: auto; scrollbar-width: thin; }
   .heat-inner { overflow: hidden; min-width: 0; }
   .heat { display: flex; gap: 3px; margin-top: 16px; }
   .heat .wk { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-  .heat .d { aspect-ratio: 1; width: 100%; border-radius: 2px; background: var(--surface-2); display: block; }
-  .heat a.d:hover { box-shadow: inset 0 0 0 1px var(--text); }
+  .heat .d {
+    aspect-ratio: 1; width: 100%; border-radius: 2px; background: var(--surface-2); display: block;
+    position: relative;
+    animation: cell-in .5s cubic-bezier(.2, .8, .3, 1) backwards;
+    animation-delay: var(--d, 0ms);
+    transition: transform .12s ease;
+  }
+  .heat a.d:hover { transform: scale(1.35); z-index: 2; }
   .heat .d.off { background: transparent; }
+  .heat .d.today { box-shadow: 0 0 0 1px var(--bg), 0 0 0 2.5px var(--accent-strong); }
   .heat-rows { display: none; margin-top: 14px; }
   .heat-rows .hrow { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; align-items: center; }
   .heat-rows .hrow + .hrow { margin-top: 3px; }
   .heat-rows .hlab { font-family: "Geist Mono", ui-monospace, monospace; font-size: 11px; color: var(--muted); }
   .heat-rows .hlab:hover { color: var(--accent-strong); }
   .heat-rows .hdays { display: grid; grid-template-columns: repeat(31, minmax(0, 1fr)); gap: 2px; }
-  .heat-rows .d { height: 12px; border-radius: 2px; background: var(--surface-2); }
+  .heat-rows .d {
+    height: 12px; border-radius: 2px; background: var(--surface-2);
+    animation: cell-in .45s ease backwards;
+    animation-delay: var(--d, 0ms);
+  }
   .heat-rows .d.off { background: transparent; }
+  .heat-rows .d.today { box-shadow: 0 0 0 1px var(--bg), 0 0 0 2px var(--accent-strong); }
   .heat-months { position: relative; height: 17px; margin-top: 6px; }
   .heat-months > div { position: absolute; top: 0; font-size: 11px; color: var(--muted); white-space: nowrap; }
   .legend { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin-top: 12px; font-size: 12px; color: var(--muted); }
@@ -40,24 +84,52 @@
   .ranked td { padding: 10px 12px; }
   .ranked td:first-child { width: 28px; color: var(--muted); font-size: 12px; }
   .ranked .t { display: flex; align-items: center; gap: 12px; }
-  .ranked .cv { flex: none; width: 34px; display: block; }
+  .ranked .cv { flex: none; width: 34px; display: block; transition: transform .18s ease, filter .18s ease; }
+  .ranked tbody tr { transition: background .12s ease; }
+  .ranked tbody tr:hover { background: var(--surface-2); }
+  .ranked tbody tr:hover .cv { transform: translateY(-3px); filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .25)); }
   .ranked .tt { min-width: 0; }
   .ranked .tl { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
   .ranked .tl a { color: var(--text); font-weight: 500; }
   .ranked .tl a:hover { color: var(--accent-strong); text-decoration: none; }
   .ranked .tl .rating { flex: none; }
   .ranked .au { font-size: 12px; color: var(--muted); }
-  .ranked .tbar { height: 3px; border-radius: 2px; background: var(--surface-3); margin-top: 7px; overflow: hidden; }
-  .ranked .tbar span { display: block; height: 100%; background: var(--accent); border-radius: 2px; }
+  .ranked .tbar { height: 4px; border-radius: 2px; background: var(--surface-3); margin-top: 7px; overflow: hidden; }
+  .ranked .tbar span {
+    display: block; height: 100%; border-radius: 2px;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 65%, var(--surface-2)), var(--accent-strong));
+    transform-origin: left;
+    animation: bar-grow-x .7s cubic-bezier(.2, .8, .3, 1) backwards;
+    animation-delay: calc(var(--i, 0) * 80ms + 300ms);
+  }
   .ranked td:last-child { text-align: right; white-space: nowrap; font-size: 12px; color: var(--text-2); }
   .ranked th:first-child { width: 28px; }
   .ranked th:last-child { text-align: right; }
-  .profile { display: block; width: 100%; height: 168px; margin-top: 16px; background-image: linear-gradient(to top, var(--line) 1px, transparent 1px); background-size: 100% 25%; }
+  .profile-wrap {
+    position: relative; margin-top: 16px;
+    background-image: linear-gradient(to top, var(--line) 1px, transparent 1px);
+    background-size: 100% 25%;
+  }
+  .profile-clip { clip-path: inset(0 100% 0 0); animation: wipe 1.25s cubic-bezier(.3, .7, .4, 1) .15s forwards; }
+  .profile { display: block; width: 100%; height: 168px; }
   .profile .line { fill: none; stroke: var(--accent); stroke-width: 1.5; }
-  .profile .fill { fill: color-mix(in srgb, var(--accent) 14%, transparent); }
+  .profile .fill { fill: url(#profile-fade); stroke: none; opacity: 0; animation: fade-in .9s ease .5s forwards; }
   .profile .hit { fill: transparent; }
   .profile .hit:hover { fill: color-mix(in srgb, var(--text) 7%, transparent); }
   .profile-hours { display: grid; grid-template-columns: repeat(24, 1fr); margin-top: 6px; font-size: 11px; color: var(--muted); }
+  .peak {
+    position: absolute; width: 9px; height: 9px; border-radius: 50%;
+    transform: translate(-50%, -50%);
+    background: var(--accent-strong); border: 2px solid var(--bg);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
+    opacity: 0; animation: fade-in .5s ease 1.15s forwards;
+    cursor: default;
+  }
+  .peak::after {
+    content: ""; position: absolute; inset: -2px; border-radius: 50%;
+    border: 1.5px solid var(--accent);
+    animation: ping 2.6s cubic-bezier(0, 0, .2, 1) 1.4s infinite;
+  }
   .tip {
     position: fixed; z-index: 20; left: 0; top: 0;
     background: var(--text); color: var(--bg);
@@ -66,12 +138,28 @@
     opacity: 0; pointer-events: none; transition: opacity .1s ease;
   }
   .tip.on { opacity: 1; }
+  @keyframes bar-grow { from { transform: scaleY(0); } }
+  @keyframes bar-grow-x { from { transform: scaleX(0); } }
+  @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+  @keyframes cell-in { from { opacity: 0; transform: scale(.4); } }
+  @keyframes wipe { to { clip-path: inset(0 0 0 0); } }
+  @keyframes flicker { 0%, 100% { transform: scale(1) rotate(-2.5deg); } 50% { transform: scale(1.12) rotate(2.5deg); } }
+  @keyframes ping { 0% { transform: scale(.5); opacity: .9; } 70%, 100% { transform: scale(2.5); opacity: 0; } }
   @media (max-width: 820px) {
     .heat-scroll { display: none; }
     .heat-rows { display: block; }
     .chart-grid { grid-template-columns: 1fr; gap: 28px; }
     .streaks { gap: 36px; }
-    .streak .n { font-size: 32px; }
+    .streak .n { font-size: 34px; }
+    .flame { width: 28px; height: 28px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .summary > div, .streak, .bar, .col > b, .heat .d, .heat-rows .d,
+    .profile-clip, .profile .fill, .peak, .peak::after, .flame,
+    .ranked .tbar span, .has-avg .plot::after { animation: none !important; }
+    .profile-clip { clip-path: none !important; }
+    .profile .fill, .peak, .has-avg .plot::after { opacity: 1 !important; }
   }
 </style>
 
@@ -89,21 +177,24 @@
 <div class="empty">No books yet. <a href="/">Import your KOReader statistics</a> first.</div>
 {% else %}
 <div class="summary" style="border-bottom:0;padding-bottom:0;margin-bottom:8px">
-  <div><div class="label">Time read</div><div class="v num">{{ secs | read_hm }}</div></div>
-  <div><div class="label" title="Equivalent print-edition pages, from reading progress and ISBN or print page counts.">Print pages read{% include "_missing_pages.html" %}</div><div class="v num">{{ pages_total | comma }}</div></div>
-  <div><div class="label" title="Sum of the pages KOReader reports, in the reader's own pagination.">KOReader pages read</div><div class="v num">{{ koreader_pages | comma }}</div></div>
-  <div><div class="label" title="The day with the most distinct pages read, summed in the reader's own pagination.">Most KOReader pages in a day</div><div class="v num">{% if best %}{{ best[0] }}{% else %}—{% endif %}{% if best %}<small>{{ best[1] }}</small>{% endif %}</div></div>
-  <div><div class="label">Longest day</div><div class="v num">{% if longest %}{{ longest[0] | read_hm }}{% else %}—{% endif %}{% if longest %}<small>{{ longest[1] }}</small>{% endif %}</div></div>
+  <div style="--i:0"><div class="label">Time read</div><div class="v num"><span data-count="{{ secs }}" data-fmt="hm">{{ secs | read_hm }}</span></div></div>
+  <div style="--i:1"><div class="label" title="Equivalent print-edition pages, from reading progress and ISBN or print page counts.">Print pages read{% include "_missing_pages.html" %}</div><div class="v num"><span data-count="{{ pages_total }}" data-fmt="comma">{{ pages_total | comma }}</span></div></div>
+  <div style="--i:2"><div class="label" title="Sum of the pages KOReader reports, in the reader's own pagination.">KOReader pages read</div><div class="v num"><span data-count="{{ koreader_pages }}" data-fmt="comma">{{ koreader_pages | comma }}</span></div></div>
+  <div style="--i:3"><div class="label" title="The day with the most distinct pages read, summed in the reader's own pagination.">Most KOReader pages in a day</div><div class="v num">{% if best %}<span data-count="{{ best[0] }}" data-fmt="int">{{ best[0] }}</span><small>{{ best[1] }}</small>{% else %}—{% endif %}</div></div>
+  <div style="--i:4"><div class="label">Longest day</div><div class="v num">{% if longest %}<span data-count="{{ longest[0] }}" data-fmt="hm">{{ longest[0] | read_hm }}</span><small>{{ longest[1] }}</small>{% else %}—{% endif %}</div></div>
 </div>
 
 <section class="section">
   <div class="streaks">
-    <div class="streak current">
-      <div class="n num">{{ cur_streak }}</div>
+    <div class="streak current" style="--i:0">
+      <div class="n num">
+        <svg class="flame" aria-hidden="true"><use href="#i-flame"/></svg>
+        <span data-count="{{ cur_streak }}" data-fmt="int">{{ cur_streak }}</span>
+      </div>
       <div class="c">{{ 'day' if cur_streak == 1 else 'days' }} · {{ streak_label }}</div>
     </div>
-    <div class="streak best">
-      <div class="n num">{{ best_streak }}</div>
+    <div class="streak best" style="--i:1">
+      <div class="n num"><span data-count="{{ best_streak }}" data-fmt="int">{{ best_streak }}</span></div>
       <div class="c">{{ 'day' if best_streak == 1 else 'days' }} · best streak</div>
     </div>
   </div>
@@ -111,11 +202,11 @@
 
 <section class="section">
   <div class="chart-grid">
-    <div class="chart">
-      <h2>Monthly reading</h2>
+    <div class="chart{% if month_avg > 0 %} has-avg{% endif %}"{% if month_avg > 0 %} style="--avg:{{ month_avg_pct }}%"{% endif %}>
+      <h2>Monthly reading{% if month_avg > 0 %}<span class="h2-note">avg {{ month_avg_label }}</span>{% endif %}</h2>
       <div class="bars">
         {% for label, secs, value, tip in month_bars %}
-        <div class="col{% if not secs %} zero{% endif %}" data-tip="{{ tip }}">
+        <div class="col{% if not secs %} zero{% endif %}" style="--i:{{ loop.index0 }}" data-tip="{{ tip }}">
           <b class="num">{% if secs %}{{ value }}{% endif %}</b>
           <div class="plot"><div class="bar" style="height:{{ (secs / max_month * 100) | round(1) }}%"></div></div>
           <span>{{ label }}</span>
@@ -127,7 +218,7 @@
       <h2>Average per weekday</h2>
       <div class="bars">
         {% for label, secs, value, tip in wd_bars %}
-        <div class="col{% if not secs %} zero{% endif %}" data-tip="{{ tip }}">
+        <div class="col{% if not secs %} zero{% endif %}" style="--i:{{ loop.index0 }}" data-tip="{{ tip }}">
           <b class="num">{% if secs %}{{ value }}{% endif %}</b>
           <div class="plot"><div class="bar" style="height:{{ (secs / max_wd * 100) | round(1) }}%"></div></div>
           <span>{{ label }}</span>
@@ -142,11 +233,22 @@
   <div class="chart">
     <h2>Hours read by time of day</h2>
     {% if max_hour > 1 %}
-    <svg class="profile" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Hours read at each hour of the day">
-      <path class="fill" d="{{ profile_area }}"/>
-      <polyline class="line" points="{{ profile }}" vector-effect="non-scaling-stroke"/>
-      {% for hour, tip in hour_bars %}<rect class="hit" x="{{ hour * 100 / 24 }}" y="0" width="{{ 100 / 24 }}" height="100" data-tip="{{ tip }}"/>{% endfor %}
-    </svg>
+    <div class="profile-wrap">
+      <div class="profile-clip">
+        <svg class="profile" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Hours read at each hour of the day">
+          <defs>
+            <linearGradient id="profile-fade" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" style="stop-color:var(--accent);stop-opacity:.32"/>
+              <stop offset="1" style="stop-color:var(--accent);stop-opacity:0"/>
+            </linearGradient>
+          </defs>
+          <path class="fill" d="{{ profile_area }}"/>
+          <path class="line" d="{{ profile_line }}" vector-effect="non-scaling-stroke"/>
+          {% for hour, tip in hour_bars %}<rect class="hit" x="{{ hour * 100 / 24 }}" y="0" width="{{ 100 / 24 }}" height="100" data-tip="{{ tip }}"/>{% endfor %}
+        </svg>
+      </div>
+      <div class="peak" style="left:{{ peak_x }}%;top:{{ peak_y }}%" data-tip="{{ peak_tip }}" aria-hidden="true"></div>
+    </div>
     <div class="profile-hours">
       {% for h in range(24) %}<span>{% if h % 6 == 0 %}{{ '%02d' | format(h) }}{% endif %}</span>{% endfor %}
     </div>
@@ -163,20 +265,22 @@
   </div>
   <div class="heat-scroll">
   <div class="heat-inner">
+  {% set ns = namespace(w=0) %}
   <div class="heat" role="img" aria-label="Reading activity: {{ hc.days }} days read {{ span }}, darker means more time">
     {% for wk in weeks %}
     <div class="wk">
       {% for day in wk %}
         {% if day %}
-        <a class="d"
+        <a class="d{% if day[2] == today %} today{% endif %}"
            href="/calendar?month={{ day[3] }}&day={{ day[2] }}"
            aria-label="{{ day[0] }}" data-tip="{{ day[0] }}"
-           style="background:color-mix(in srgb, var(--accent) {{ day[1] * 100 }}%, var(--surface-2))"></a>
+           style="background:color-mix(in srgb, var(--accent-strong) {{ day[1] * 100 }}%, var(--surface-2));--d:{{ (ns.w + loop.index0) * 20 }}ms"></a>
         {% else %}
-        <div class="d off" aria-hidden="true"></div>
+        <div class="d off" aria-hidden="true" style="--d:{{ (ns.w + loop.index0) * 20 }}ms"></div>
         {% endif %}
       {% endfor %}
     </div>
+    {% set ns.w = ns.w + 1 %}
     {% endfor %}
   </div>
   <div class="heat-months">
@@ -190,8 +294,8 @@
       <a class="hlab" href="/calendar?month={{ key }}" aria-label="{{ name }} {{ key[:4] }}">{{ name }}</a>
       <div class="hdays" aria-hidden="true">
         {% for cell in cells %}
-        {% if cell %}<div class="d" data-tip="{{ cell[0] }}" style="background:color-mix(in srgb, var(--accent) {{ cell[1] * 100 }}%, var(--surface-2))"></div>
-        {% else %}<div class="d off"></div>{% endif %}
+        {% if cell %}<div class="d{% if cell[2] == today %} today{% endif %}" data-tip="{{ cell[0] }}" style="background:color-mix(in srgb, var(--accent-strong) {{ cell[1] * 100 }}%, var(--surface-2));--d:{{ loop.index0 * 12 }}ms"></div>
+        {% else %}<div class="d off" style="--d:{{ loop.index0 * 12 }}ms"></div>{% endif %}
         {% endfor %}
       </div>
     </div>
@@ -199,7 +303,7 @@
   </div>
   <div class="legend">
     less
-    {% for i in range(1, 5) %}<i style="background:color-mix(in srgb, var(--accent) {{ i * 25 }}%, var(--surface-2))"></i>{% endfor %}
+    {% for i in range(1, 6) %}<i style="background:color-mix(in srgb, var(--accent-strong) {{ i * 20 }}%, var(--surface-2))"></i>{% endfor %}
     more
   </div>
 </section>
@@ -232,7 +336,7 @@
             {% if b['author'] %}<span class="au">{{ b['author'] }}</span>{% endif %}
           </div>
         </div>
-        <div class="tbar"><span style="width:{{ ratio | round(0) | int }}%"></span></div>
+        <div class="tbar"><span style="width:{{ ratio | round(0) | int }}%;--i:{{ loop.index0 }}"></span></div>
       </td>
       <td class="num">{{ b['total_seconds'] | read_hm }}</td>
     </tr>
@@ -280,6 +384,30 @@
     if (!e.target.closest('[data-tip]')) hide();
   }, true);
   addEventListener('scroll', hide, { capture: true, passive: true });
+
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const fmts = {
+      int: v => String(Math.round(v)),
+      comma: v => String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ','),
+      hm: v => {
+        const s = Math.round(v), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
+        return h && m ? h + 'h ' + String(m).padStart(2, '0') + 'min' : h ? h + 'h' : m + 'min';
+      },
+    };
+    for (const el of document.querySelectorAll('[data-count]')) {
+      const target = Number(el.dataset.count);
+      const fmt = fmts[el.dataset.fmt] || fmts.int;
+      if (!target) continue;
+      const t0 = performance.now();
+      el.textContent = fmt(0);
+      const tick = now => {
+        const p = Math.min(1, (now - t0) / 950);
+        el.textContent = fmt(target * (1 - Math.pow(1 - p, 3)));
+        if (p < 1) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }
+  }
 </script>
 {% endif %}
 {% endblock %}

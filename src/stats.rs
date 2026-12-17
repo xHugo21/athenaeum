@@ -255,25 +255,26 @@ fn build_stats(
         .map(|(hour, seconds)| {
             (
                 (hour as f64 + 0.5) * 100.0 / 24.0,
-                100.0 - 100.0 * *seconds as f64 / max_hour as f64,
+                100.0 - 90.0 * *seconds as f64 / max_hour as f64,
             )
         })
         .collect();
-    let profile = points
-        .iter()
-        .map(|(x, y)| format!("{x:.2},{y:.2}"))
-        .collect::<Vec<_>>()
-        .join(" ");
+    let profile_line = smooth_path(&points);
     let profile_area = format!(
-        "M{:.2},100 {} L{:.2},100 Z",
+        "M{:.2},100 L{} L{:.2},100 Z",
         points[0].0,
-        points
-            .iter()
-            .map(|(x, y)| format!("L{x:.2},{y:.2}"))
-            .collect::<Vec<_>>()
-            .join(" "),
+        &profile_line[1..],
         points[points.len() - 1].0
     );
+    let peak_hour = hour_secs
+        .iter()
+        .enumerate()
+        .max_by_key(|(_, seconds)| *seconds)
+        .map(|(hour, _)| hour)
+        .unwrap_or(0);
+    let peak_x = (peak_hour as f64 + 0.5) * 100.0 / 24.0;
+    let peak_y = 100.0 - 90.0 * hour_secs[peak_hour] as f64 / max_hour as f64;
+    let peak_tip = format!("Peak hour · {}", hour_bars[peak_hour].1);
 
     let have: HashSet<String> = days
         .iter()
@@ -309,6 +310,9 @@ fn build_stats(
 
     let max_month = month_bars.iter().map(|(_, secs, _, _)| *secs).max().unwrap_or(0).max(1);
     let max_wd = wd_bars.iter().map(|(_, secs, _, _)| *secs).max().unwrap_or(0).max(1);
+    let month_avg = month_bars.iter().map(|(_, secs, _, _)| *secs).sum::<i64>()
+        / month_bars.len().max(1) as i64;
+    let month_avg_pct = month_avg as f64 / max_month as f64 * 100.0;
     let day_map: HashMap<String, (i64, i64)> = days
         .iter()
         .filter_map(|row| {
@@ -405,10 +409,17 @@ fn build_stats(
         "longest": longest.and_then(|row| Some((integer(row, "seconds")?, label(&text(row, "day")?)))),
         "month_bars": month_bars,
         "max_month": max_month,
+        "month_avg": month_avg,
+        "month_avg_pct": round2(month_avg_pct),
+        "month_avg_label": read_hm(month_avg),
         "max_hour": max_hour,
         "hour_bars": hour_bars,
-        "profile": profile,
+        "profile_line": profile_line,
         "profile_area": profile_area,
+        "peak_x": round2(peak_x),
+        "peak_y": round2(peak_y),
+        "peak_tip": peak_tip,
+        "today": today.format("%Y-%m-%d").to_string(),
         "wd_bars": wd_bars,
         "max_wd": max_wd,
         "cur_streak": cur_streak,
@@ -681,7 +692,7 @@ fn day_tip(day: NaiveDate, seconds: i64, pages: i64) -> String {
 fn heat_cell(day: NaiveDate, seconds: i64, pages: i64, max_secs: i64) -> Json {
     json!([
         day_tip(day, seconds, pages),
-        round2(((seconds as f64 / max_secs as f64 * 4.0).ceil() / 4.0).max(0.25)),
+        round2((((seconds as f64 / max_secs as f64).sqrt() * 5.0).ceil() / 5.0).max(0.2)),
         day.format("%Y-%m-%d").to_string(),
         day.format("%Y-%m").to_string(),
     ])
@@ -708,4 +719,36 @@ fn argmax_first<'a>(items: &'a [Json], key: impl Fn(&Json) -> i64) -> Option<&'a
 
 fn round2(value: f64) -> f64 {
     (value * 100.0).round_ties_even() / 100.0
+}
+
+/// Catmull-Rom spline through the points, emitted as cubic bézier segments.
+/// Control-point heights are clamped to the chart so the curve never overshoots.
+fn smooth_path(points: &[(f64, f64)]) -> String {
+    let n = points.len();
+    if n < 2 {
+        return String::new();
+    }
+    let at = |index: i64| points[index.clamp(0, n as i64 - 1) as usize];
+    let mut path = format!("M{:.2},{:.2}", points[0].0, points[0].1);
+    for i in 0..n - 1 {
+        let (p0, p1, p2, p3) = (
+            at(i as i64 - 1),
+            at(i as i64),
+            at(i as i64 + 1),
+            at(i as i64 + 2),
+        );
+        let c1 = (
+            p1.0 + (p2.0 - p0.0) / 6.0,
+            (p1.1 + (p2.1 - p0.1) / 6.0).clamp(0.0, 100.0),
+        );
+        let c2 = (
+            p2.0 - (p3.0 - p1.0) / 6.0,
+            (p2.1 - (p3.1 - p1.1) / 6.0).clamp(0.0, 100.0),
+        );
+        path += &format!(
+            " C{:.2},{:.2} {:.2},{:.2} {:.2},{:.2}",
+            c1.0, c1.1, c2.0, c2.1, p2.0, p2.1
+        );
+    }
+    path
 }

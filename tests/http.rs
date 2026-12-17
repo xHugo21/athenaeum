@@ -305,8 +305,8 @@ async fn stats_and_calendar_render_their_numbers() {
     assert_eq!(status, StatusCode::OK);
     assert!(body.contains("<h1>Stats</h1>") && body.contains("KOReader only"), "the caveat is a subtitle");
     assert!(body.contains("Longest day"));
-    assert!(body.contains("<div class=\"v num\">200</div>"), "print pages read");
-    assert!(body.contains("<div class=\"v num\">152</div>"), "KOReader pages read");
+    assert!(body.contains("<span data-count=\"200\" data-fmt=\"comma\">200</span>"), "print pages read");
+    assert!(body.contains("<span data-count=\"152\" data-fmt=\"comma\">152</span>"), "KOReader pages read");
     assert!(body.contains("1 book not counted"), "missing print page counts");
     assert!(body.contains("in the last twelve months"));
     assert!(body.contains("data-tip=\"Dec 2025 · 30min"), "a month bar names its month and time");

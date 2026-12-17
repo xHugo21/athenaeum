@@ -172,10 +172,10 @@ def main():
         all_rows.extend(rows)
         background, foreground = SPINE[title]
         con.execute(
-            "INSERT INTO books (id, title, author, isbn, source, md5, total_seconds, pages_read,"
+            "INSERT INTO books (id, title, author, isbn, md5, total_seconds, pages_read,"
             " total_pages, print_pages, last_read_at, rating, review, spine_bg, spine_fg, status,"
-            " added_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-            (book_id, title, author, isbn, "Open Library" if isbn else None, md5,
+            " added_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (book_id, title, author, isbn, md5,
              sum(row[3] for row in rows), pages_read, total_pages, print_pages,
              max(row[2] for row in rows), rating, review, background, foreground, status,
              now - added * day),
