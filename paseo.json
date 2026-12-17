@@ -3,7 +3,7 @@
     "preview": {
       "type": "service",
       "port": 9317,
-      "command": "PATH=\"$HOME/.cargo/bin:$PATH\" ATHENAEUM_PORT=\"$PASEO_PORT\" cargo run --release"
+      "command": "PATH=\"$HOME/.cargo/bin:$PATH\" ATHENAEUM_PORT=\"$PASEO_PORT\" cargo run"
     },
     "seed": {
       "command": "python3 seed.py"
