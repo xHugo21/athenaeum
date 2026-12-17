@@ -21,12 +21,23 @@ jobs:
         run: tests/plugin/run.sh
       - name: Package the plugin
         run: zip -r athenaeum.koplugin.zip athenaeum.koplugin
-      - name: Create the release
+      - name: Work out the range
+        id: range
         run: |
           prev=$(git describe --tags --abbrev=0 --match 'plugin-v*' "$GITHUB_REF_NAME^" 2>/dev/null || true)
+          echo "value=${prev:+$prev..$GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+      - name: Generate the release notes
+        uses: orhun/git-cliff-action@v4
+        with:
+          config: cliff.plugin.toml
+          args: --tag ${{ github.ref_name }} ${{ steps.range.outputs.value }}
+        env:
+          OUTPUT: RELEASE.md
+      - name: Create the release
+        run: |
           gh release create "$GITHUB_REF_NAME" athenaeum.koplugin.zip \
-            ${prev:+--notes-start-tag "$prev"} \
+            --notes-file RELEASE.md \
             --title "athenaeum plugin v${GITHUB_REF_NAME#plugin-v}" \
-            --generate-notes --latest=false
+            --latest=false
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

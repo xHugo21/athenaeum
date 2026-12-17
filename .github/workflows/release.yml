@@ -44,11 +44,21 @@ jobs:
           provenance: false
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-      - name: Create the release
+      - name: Work out the range
+        id: range
         run: |
           prev=$(git describe --tags --abbrev=0 --match 'v*' "$GITHUB_REF_NAME^" 2>/dev/null || true)
-          gh release create "$GITHUB_REF_NAME" --generate-notes \
-            ${prev:+--notes-start-tag "$prev"} \
+          echo "value=${prev:+$prev..$GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+      - name: Generate the release notes
+        uses: orhun/git-cliff-action@v4
+        with:
+          config: cliff.toml
+          args: --tag ${{ github.ref_name }} ${{ steps.range.outputs.value }}
+        env:
+          OUTPUT: RELEASE.md
+      - name: Create the release
+        run: |
+          gh release create "$GITHUB_REF_NAME" --notes-file RELEASE.md \
             --title "athenaeum v${GITHUB_REF_NAME#v}"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
