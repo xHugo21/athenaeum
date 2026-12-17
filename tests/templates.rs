@@ -29,7 +29,9 @@ fn context() -> serde_json::Value {
         "totals": {"n": 0, "secs": 0, "avg_rating": null},
         "years": [2025], "year": null, "secs": 0, "span": "in 2025", "streak_label": "current streak",
         "pages_total": 0, "koreader_pages": 0, "max_month": 1, "max_wd": 1, "max_hour": 1,
-        "peak_hour": 0, "profile": "", "profile_area": "", "cur_streak": 0, "best_streak": 0,
+        "month_avg": 0, "month_avg_pct": 0.0, "month_avg_label": "",
+        "peak_x": 0.0, "peak_y": 0.0, "peak_tip": "", "today": "2025-12-30",
+        "profile_line": "", "profile_area": "", "cur_streak": 0, "best_streak": 0,
         "pending": 0, "learned": 0, "total": 0, "studiable": 0, "show": "pending", "q": "",
         "v": {
             "word": "heliotrope", "book_id": 1, "book_title": "A Title",
