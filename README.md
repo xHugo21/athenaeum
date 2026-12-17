@@ -65,6 +65,8 @@ services:
     restart: unless-stopped
     environment:
       - ATHENAEUM_PASSWORD=changeme
+      # Optional: IANA timezone for the time-of-day stats and "today" (default UTC).
+      - TZ=Europe/Madrid
       # Optional: when set, the plugin must send it as X-API-Key (Tools → Athenaeum → Set server URL and API key)
       - ATHENAEUM_PLUGIN_TOKEN=
       # Optional: Source for alternative ISBN lookup and book details for AI Chat
