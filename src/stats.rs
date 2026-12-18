@@ -365,26 +365,17 @@ fn build_stats(
         .map(|(name, days)| (name, days as f64 / span_days * 100.0))
         .collect();
 
-    let mut heat_rows: Vec<(String, String, Vec<Json>)> = Vec::new();
-    let mut month = period_start;
-    while month <= last_month {
-        let last = last_day_of_month(month);
-        let mut cells = Vec::with_capacity(31);
-        let mut day = month;
-        while day <= last {
-            cells.push(match day_map.get(&day.format("%Y-%m-%d").to_string()) {
-                Some((seconds, pages)) => heat_cell(day, *seconds, *pages, max_secs),
-                None => Json::Null,
-            });
-            day += Duration::days(1);
+    let recent = weeks.len().saturating_sub(18);
+    let recent_weeks = &weeks[recent..];
+    let mut recent_months: Vec<(String, usize)> = Vec::new();
+    for col in 0..recent_weeks.len() {
+        let start = grid_start + Duration::days(((recent + col) * 7) as i64);
+        let first = (0..7)
+            .map(|offset| start + Duration::days(offset))
+            .find(|day| day.day() == 1 && *day <= end);
+        if let Some(first) = first {
+            recent_months.push((first.format("%b").to_string(), col));
         }
-        cells.resize(31, Json::Null);
-        heat_rows.push((
-            month.format("%b").to_string(),
-            month.format("%Y-%m").to_string(),
-            cells,
-        ));
-        month = last + Duration::days(1);
     }
 
     let label = |day: &str| parse_day(day).map(date_label).unwrap_or_default();
@@ -401,9 +392,10 @@ fn build_stats(
         "pages_total": pages_total,
         "koreader_pages": koreader_pages,
         "missing": missing,
+        "recent_weeks": recent_weeks,
+        "recent_months": recent_months,
         "weeks": weeks,
         "month_labels": month_labels,
-        "heat_rows": heat_rows,
         "top": top,
         "best": best.and_then(|row| Some((integer(row, "pages")?, label(&text(row, "day")?)))),
         "longest": longest.and_then(|row| Some((integer(row, "seconds")?, label(&text(row, "day")?)))),

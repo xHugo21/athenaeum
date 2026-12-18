@@ -315,7 +315,7 @@ async fn stats_and_calendar_render_their_numbers() {
     assert!(body.contains("/calendar?month=2025-12&day=2025-12-30"), "a heatmap day links to the calendar");
     assert!(body.contains("class=\"cv\"") && body.contains(".jpg?v="), "top books show their covers");
     assert!(body.contains("4.5 out of 5"), "top books show their rating");
-    assert!(body.contains("class=\"heat-rows\""), "the phone heatmap is one row per month");
+    assert!(body.contains("class=\"heat-weeks\""), "the phone heatmap is a strip of the recent weeks");
 
     let (_, _, body) = send(&router, get("/stats?year=2025")).await;
     assert!(body.contains("in 2025"));

@@ -24,7 +24,7 @@ fn context() -> serde_json::Value {
             "text": "A line.", "note": "A note.", "chapter": "Ch", "pageno": 12,
         },
         "books": [], "labels": [], "missing": [], "words": [], "top": [],
-        "weeks": [], "month_bars": [], "wd_bars": [], "hour_bars": [],
+        "weeks": [], "recent_weeks": [], "recent_months": [], "month_bars": [], "wd_bars": [], "hour_bars": [],
         "selected_books": [], "events": [], "cells": [],
         "totals": {"n": 0, "secs": 0, "avg_rating": null},
         "years": [2025], "year": null, "secs": 0, "span": "in 2025", "streak_label": "current streak",
